@@ -96,9 +96,9 @@ export function createCalStyleTag(instanceId: string) {
     }
     #${instanceId}.dark .all-day {
         background: var(--black);
-        border-top: 1px solid #222;
-        border-right: 1px solid #222;
-        border-bottom: 1px solid #222;
+        border-top: 1px solid #1e1e1e;
+        border-right: 1px solid #1e1e1e;
+        border-bottom: 1px solid #1e1e1e;
     }
     #${instanceId} .date-label {
       display: flex;
@@ -126,7 +126,7 @@ export function createCalStyleTag(instanceId: string) {
       font-size: 10px;
       height: 1221px; /* TODO: make dynamic */
       text-align: center;
-      box-sizing: content-box;
+      box-sizing: border-box; /* keeps the right border inside the 50px, where a day's own line would sit */
       user-select: none;
       -webkit-user-select: none;
       cursor: default;
@@ -163,7 +163,7 @@ export function createCalStyleTag(instanceId: string) {
       background-color: #f0f0f0;
     }
     #${instanceId}.dark .time-grid-lines {
-      background-color: #222;
+      background-color: #1e1e1e;
     }
     #${instanceId} .day-events {
       position: absolute;
@@ -177,16 +177,18 @@ export function createCalStyleTag(instanceId: string) {
       overflow-y: hidden;
     }
     #${instanceId}.light .day-events {
-      border-right: 1px solid #e1e1e1;
+      border-right: 1px solid #ebebeb;
     }
     #${instanceId}.dark .day-events {
-      border-right: 1px solid #363636;
+      border-right: 1px solid #2a2a2a;
     }
     #${instanceId}.light .time-label-col {
       background: var(--white);
+      border-right: 1px solid #ebebeb;
     }
     #${instanceId}.dark .time-label-col {
       background: var(--black);
+      border-right: 1px solid #2a2a2a;
     }
     #${instanceId}.light .date-label {
       background: var(--white);
@@ -206,19 +208,31 @@ export function createCalStyleTag(instanceId: string) {
       font-size: 10px;
       white-space: nowrap;
     }
+    /* Right border of the all-day row (below the 24px tz label), matching .all-day cells */
+    #${instanceId} .top-left-anchor::after {
+      content: "";
+      position: absolute;
+      top: 24px;
+      bottom: 0;
+      right: 0;
+      width: 1px;
+    }
     #${instanceId}.light .top-left-anchor {
       background: var(--white);
     }
     #${instanceId}.dark .top-left-anchor {
       background: var(--black);
     }
+    #${instanceId}.light .top-left-anchor::after {
+      background: #f0f0f0;
+    }
+    #${instanceId}.dark .top-left-anchor::after {
+      background: #1e1e1e;
+    }
     #${instanceId} .event-title {
       word-break: break-word;
       hyphens: auto;
       font-weight: 500;
-    }
-    #${instanceId} .event-time {
-      font-family: monospace;
     }
     #${instanceId} .tz-button {
       width: 100%;
