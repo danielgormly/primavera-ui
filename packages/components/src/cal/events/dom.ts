@@ -1,6 +1,12 @@
 import { PrimaveraCal } from "../cal";
 import { CalendarEvent } from "../model";
-import { getDateUTC, getTime, isTodayUTC, isWeekend } from "../time";
+import {
+  getDateUTC,
+  getTime,
+  getTimeZoneName,
+  isTodayUTC,
+  isWeekend,
+} from "../time";
 import { AllDayEvents } from "./all-day";
 import { DayLayout, EventLayout } from "./layout";
 
@@ -146,7 +152,7 @@ export function AnchorEl() {
   anchor.className = "top-left-anchor";
   const tz = document.createElement("div");
   tz.className = "tz-button";
-  tz.innerText = "AEST";
+  tz.innerText = getTimeZoneName();
   anchor.appendChild(tz);
   return anchor;
 }

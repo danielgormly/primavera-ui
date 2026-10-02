@@ -9,7 +9,6 @@ export class DndDragOverlay {
   private targetPos = { x: 0, y: 0 };
   private raf: number | null = null;
   private active = false;
-  private listWidth = 0;
   private grabOffset = { x: 0, y: 0 };
 
   constructor(private stackCount: number) {}
@@ -33,7 +32,6 @@ export class DndDragOverlay {
     grabElement: HTMLElement,
   ): void {
     this.active = true;
-    this.listWidth = listWidth;
 
     // Compute grab offset: distance from cursor to the grabbed element's top-left
     const rect = grabElement.getBoundingClientRect();
@@ -69,16 +67,20 @@ export class DndDragOverlay {
 
       const wrapper = document.createElement("div");
       const offset = i * 2;
+      const shadow =
+        i === 0
+          ? "var(--dnd-drag-shadow, 0 0 0 1px color-mix(in oklab,#0000330f,#f0f0f3 25%),0 12px 60px #00000026,0 12px 32px -16px #0009321f)"
+          : "none";
       wrapper.style.cssText = `
         position:absolute;
         pointer-events:none;
         opacity:${1 - i * 0.1};
         z-index:${this.stackCount - i};
-        transform:translate(${offset}px, ${offset}px);
+        transform:translate(0, ${offset}px);
         width:${listWidth}px;
         height:${itemHeight}px;
         background:${resolvedBg};
-        box-shadow:var(--dnd-drag-shadow, 0 0 0 1px color-mix(in oklab,#0000330f,#f0f0f3 25%),0 12px 60px #00000026,0 12px 32px -16px #0009321f);
+        box-shadow:${shadow};
         overflow:hidden;
       `;
 
@@ -88,18 +90,21 @@ export class DndDragOverlay {
       this.positions.push({ x: this.targetPos.x, y: this.targetPos.y });
     }
 
-    // Count badge — appended to overlay directly so it isn't clipped by overflow:hidden
+    // Count badge — appended to overlay directly so it isn't clipped by overflow:hidden.
+    // Anchored by its right-middle via transform, then positioned at the right edge
+    // of the leading card, vertically centered.
     if (totalCount > 1) {
       this.countBadge = document.createElement("div");
-      this.countBadge.textContent = String(totalCount);
+      this.countBadge.textContent = `${totalCount} items`;
       this.countBadge.style.cssText = `
         position:absolute;
-        min-width:20px;height:20px;
+        height:20px;
         border-radius:10px;
         background:#3b82f6;color:#fff;
-        font-size:12px;font-weight:600;
+        font-size:12px;
         display:flex;align-items:center;justify-content:center;
-        padding:0 5px;
+        padding:0 8px;
+        transform:translate(-50%, -100%);
         z-index:${this.stackCount + 1};
       `;
       this.overlay.appendChild(this.countBadge);
@@ -153,15 +158,18 @@ export class DndDragOverlay {
       const el = this.stackEls[i];
       if (el) {
         const offset = i * 2;
-        el.style.left = `${this.positions[i].x + offset}px`;
+        el.style.left = `${this.positions[i].x}px`;
         el.style.top = `${this.positions[i].y + offset}px`;
       }
     }
 
-    // Position badge at top-right of first stack element
-    if (this.countBadge && this.positions.length > 0) {
-      this.countBadge.style.left = `${this.positions[0].x + this.listWidth - 8}px`;
-      this.countBadge.style.top = `${this.positions[0].y - 8}px`;
+    // Position badge above the cursor.
+    // Transform on the badge anchors it by its bottom-center.
+    if (this.countBadge) {
+      const cursorX = this.targetPos.x - this.grabOffset.x;
+      const cursorY = this.targetPos.y - this.grabOffset.y;
+      this.countBadge.style.left = `${cursorX}px`;
+      this.countBadge.style.top = `${cursorY - 12}px`;
     }
 
     this.raf = requestAnimationFrame(this.animate);

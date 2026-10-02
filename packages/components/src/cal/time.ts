@@ -141,6 +141,15 @@ export function getTime(dateNum: number) {
   return `${date.getHours().toString().padStart(2, "0")}:${date.getMinutes().toString().padStart(2, "0")}`;
 }
 
+// Short name of the local time zone at the given moment e.g. "AEST"
+// (locales without an abbreviation for the zone get an offset e.g. "GMT+10")
+export function getTimeZoneName(date: Date = new Date()) {
+  const part = new Intl.DateTimeFormat(undefined, { timeZoneName: "short" })
+    .formatToParts(date)
+    .find((part) => part.type === "timeZoneName");
+  return part?.value ?? "";
+}
+
 export function ddmm(dateNum: number) {
   const date = new Date(dateNum);
   return `${date.getDate().toString().padStart(2, "0")}/${date.getMonth().toString().padStart(2, "0")}`;

@@ -24,6 +24,15 @@ type TimeFormat = "24hr" | "12hr";
 
 let globalIndex = 0; // track id
 
+// Snapping leans in the direction of travel: with 0.3, a scroll that stops
+// more than 0.2 of a day past a date line carries on to the next one
+const SNAP_BIAS = 0.3;
+
+// Snap/arrow key scroll time grows with the distance travelled, within these bounds
+const SCROLL_MIN_MS = 100;
+const SCROLL_MAX_MS = 400;
+const SCROLL_MS_PER_PX = 1.2;
+
 // Primary Calendar component, mounts to a DOM element
 export class PrimaveraCal {
   id: string;
@@ -46,6 +55,11 @@ export class PrimaveraCal {
   autoscrolling = false;
   firstRender: number | null = null; // Used to fade in first events
   nearestDayX = 0;
+  snapTarget: number | null = null; // day (x index) a keyboard scroll is heading to
+  snapTimeout?: ReturnType<typeof setTimeout>;
+  scrollDir = 0; // sign of the last horizontal scroll movement
+  scrollAnim: number | null = null; // rAF id of an in-flight snap/arrow key scroll
+  touching = false;
   // current scene objects
   hover: [number, number] | null = null; // relative date, time 0-24
   coordinator = new EventRenderCoordinator(this);
@@ -107,7 +121,18 @@ export class PrimaveraCal {
       this.act();
     });
     resizeObserver.observe(scrollable);
+    scrollable.tabIndex = 0; // focusable so arrow keys reach keyDown
+    // Snap once scrolling (incl. momentum) settles; debounce where scrollend is unsupported
+    const supportsScrollEnd = "onscrollend" in window;
+    if (supportsScrollEnd) {
+      scrollable.addEventListener("scrollend", this.snapToDay);
+    }
     scrollable.addEventListener("scroll", (event: Event) => {
+      if (!supportsScrollEnd || this.snapTimeout !== undefined) {
+        this.queueSnap();
+      }
+      const dx = scrollable.scrollLeft - this.transform.offset[0];
+      if (dx !== 0) this.scrollDir = Math.sign(dx);
       // delta between each scroll event / time = velocity
       // current spot = limit of movement
       // this would introduce a slight lag but may look much better on safari ios for example, where the scroll event is fired at a slow rate.
@@ -132,6 +157,34 @@ export class PrimaveraCal {
     scrollable.addEventListener("mousedown", (event: MouseEvent) => {
       this.mouseDown(event);
     });
+    scrollable.addEventListener("keydown", (event: KeyboardEvent) => {
+      this.keyDown(event);
+    });
+    // Wheel/touch scrolling takes over from any in-flight snap/arrow key scroll
+    scrollable.addEventListener(
+      "wheel",
+      () => {
+        if (this.scrollAnim === null) return;
+        this.cancelScrollAnim();
+        this.queueSnap(); // the wheel may not scroll anything, so can't rely on scrollend
+      },
+      { passive: true },
+    );
+    scrollable.addEventListener(
+      "touchstart",
+      () => {
+        this.touching = true;
+        this.cancelScrollAnim();
+      },
+      { passive: true },
+    );
+    const touchEnd = (event: TouchEvent) => {
+      if (event.touches.length > 0) return;
+      this.touching = false;
+      this.queueSnap();
+    };
+    scrollable.addEventListener("touchend", touchEnd, { passive: true });
+    scrollable.addEventListener("touchcancel", touchEnd, { passive: true });
     this.frame();
     this.resizeCal();
     this.scrollTo(new Date(getStartOfWeekUTC(new Date())));
@@ -140,7 +193,80 @@ export class PrimaveraCal {
     const x =
       this.transform.dateToX(utcZeroDate(date).valueOf()) -
       this.transform.timeColWidth;
+    this.cancelScrollAnim();
     this.scrollable?.scrollTo(x, this.scrollable.scrollTop);
+  }
+  // Animates a day's leading date line flush against the time column.
+  // Hand-rolled as native smooth scrolling can't take a duration.
+  animateScrollToDay(day: number) {
+    const scrollable = this.scrollable;
+    if (!scrollable) return;
+    if (this.scrollAnim !== null) cancelAnimationFrame(this.scrollAnim);
+    const from = scrollable.scrollLeft;
+    const to = day * this.transform.dayPx - this.transform.timeColWidth;
+    const duration = Math.min(
+      SCROLL_MAX_MS,
+      SCROLL_MIN_MS + Math.abs(to - from) * SCROLL_MS_PER_PX,
+    );
+    const start = performance.now();
+    const step = (now: number) => {
+      const t = Math.min(1, Math.max(0, (now - start) / duration));
+      // Ease out, so retargeting mid-flight (held arrow key) doesn't stall
+      scrollable.scrollLeft = from + (to - from) * (1 - (1 - t) ** 3);
+      if (t < 1) {
+        this.scrollAnim = requestAnimationFrame(step);
+      } else {
+        this.scrollAnim = null;
+        this.snapTarget = null;
+      }
+    };
+    this.scrollAnim = requestAnimationFrame(step);
+  }
+  cancelScrollAnim() {
+    this.snapTarget = null;
+    if (this.scrollAnim === null) return;
+    cancelAnimationFrame(this.scrollAnim);
+    this.scrollAnim = null;
+  }
+  // Snaps once scroll events have stopped arriving
+  queueSnap() {
+    clearTimeout(this.snapTimeout);
+    this.snapTimeout = setTimeout(() => {
+      this.snapTimeout = undefined;
+      this.snapToDay();
+    }, 150);
+  }
+  snapToDay = () => {
+    // Our own animation's scrolls fire scrollend too
+    if (!this.scrollable || this.scrollAnim !== null || this.touching) return;
+    this.snapTarget = null;
+    const { dayPx, timeColWidth } = this.transform;
+    const pos = (this.scrollable.scrollLeft + timeColWidth) / dayPx;
+    const day = Math.round(pos + this.scrollDir * SNAP_BIAS);
+    const x = day * dayPx - timeColWidth;
+    if (Math.abs(x - this.scrollable.scrollLeft) < 1) return; // already on a line (subpixel tolerance)
+    this.animateScrollToDay(day);
+  };
+  keyDown(event: KeyboardEvent) {
+    if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
+    if (event.shiftKey || event.altKey || event.ctrlKey || event.metaKey) return;
+    if (!this.scrollable) return;
+    // Native arrow scrolling moves a fixed few px, which would just snap back to the same day
+    event.preventDefault();
+    const dir = event.key === "ArrowRight" ? 1 : -1;
+    const { dayPx, timeColWidth } = this.transform;
+    const pos = (this.scrollable.scrollLeft + timeColWidth) / dayPx;
+    if (this.snapTarget === null) {
+      // Next date line in the direction of travel
+      const slop = 1 / dayPx;
+      this.snapTarget =
+        dir > 0 ? Math.floor(pos + slop) + 1 : Math.ceil(pos - slop) - 1;
+    } else {
+      // Taps accumulate, but a held key shouldn't queue days faster than they scroll
+      if (event.repeat && Math.abs(this.snapTarget - pos) > 1) return;
+      this.snapTarget += dir;
+    }
+    this.animateScrollToDay(this.snapTarget);
   }
   enableStats(stats: { begin: () => void; end: () => void }) {
     this.stats = stats;
@@ -200,6 +326,7 @@ export class PrimaveraCal {
   resizeCal = () => {
     // Taking initial scroll position into account
     if (!this.scrollable || !this.scrollChild) return;
+    this.cancelScrollAnim(); // its target px is stale once dayPx changes
     const nearestDayX = this.transform.getNearestDay();
     this.transform.refitCal(
       this.scrollable.offsetWidth - this.transform.timeColWidth,
