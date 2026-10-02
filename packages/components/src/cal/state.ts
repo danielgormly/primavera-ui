@@ -9,7 +9,10 @@ export class EventDB {
   ready = false; // Currently manually controlled
   constructor() {}
   indexEvent(event: CalendarEvent) {
-    const range: Range = [event.start.valueOf(), event.end.valueOf()];
+    // The tree's intervals are closed, but an event's end is exclusive:
+    // one ending at midnight shouldn't touch the following day
+    const start = event.start.valueOf();
+    const range: Range = [start, Math.max(start, event.end.valueOf() - 1)];
     this.tree.insert(range, event.id);
   }
   loadEvents(sEvents: CalendarEventConstructorProps[]) {
@@ -19,8 +22,9 @@ export class EventDB {
       this.idMap.set(event.id, event);
     }
   }
+  // Events intersecting startDate (inclusive) to endDate (exclusive)
   getEvents(startDate: Date, endDate: Date) {
-    const range: Range = [startDate.valueOf(), endDate.valueOf()];
+    const range: Range = [startDate.valueOf(), endDate.valueOf() - 1];
     const ids = this.tree.search(range);
     const arr: CalendarEvent[] = [];
     ids.forEach((id) => {

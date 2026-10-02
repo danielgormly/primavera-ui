@@ -213,7 +213,9 @@ export function calcExpandedAllDayLayout(cache: Map<string, CalendarEvent>) {
   const arr = Array.from(cache.values())
     .map((event) => {
       const startZero = utcZeroDate(event.start).valueOf();
-      const endZero = utcZeroDate(event.end).valueOf() + oneDayMs;
+      // End is exclusive: an event ending at midnight doesn't cover the next day
+      const lastMoment = new Date(event.end.valueOf() - 1);
+      const endZero = utcZeroDate(lastMoment).valueOf() + oneDayMs;
       const durationDays = (endZero - startZero) / oneDayMs;
       return Object.assign(event, {
         startZero,
