@@ -26,3 +26,18 @@ db.ready = true;
 
 const cal = new PrimaveraCal(db);
 cal.mount(document.getElementById("cal")!);
+
+// The cal only picks up its colours once a theme is set; follow the page theme like the docs demo
+const root = document.documentElement;
+const toggle = document.getElementById("theme-toggle")!;
+function applyTheme(theme: "light" | "dark") {
+  root.setAttribute("data-theme", theme);
+  toggle.textContent = theme === "light" ? "☼" : "☾";
+  cal.changeTheme(theme);
+}
+applyTheme(root.getAttribute("data-theme") === "dark" ? "dark" : "light");
+toggle.addEventListener("click", () => {
+  const next = root.getAttribute("data-theme") === "dark" ? "light" : "dark";
+  localStorage.setItem("theme", next);
+  applyTheme(next);
+});

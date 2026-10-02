@@ -3,13 +3,45 @@
   <head>
     <meta charset="utf-8" />
     <title>cal · primavera-ui dev</title>
+    <script>
+      // Same theme bootstrapping as the docs site
+      (function () {
+        const theme = localStorage.getItem("theme");
+        const isDark = theme === "dark" || (!theme && window.matchMedia("(prefers-color-scheme: dark)").matches);
+        if (isDark) document.documentElement.setAttribute("data-theme", "dark");
+      })();
+    </script>
     <style>
-      html, body { margin: 0; height: 100%; font-family: system-ui, sans-serif; }
-      #cal { width: 100vw; height: 100vh; }
+      /* Mirrors docs/src/layouts/Layout.astro + docs/src/pages/cal.astro */
+      html[data-theme="dark"] { color-scheme: dark; }
+      html, body { margin: 0; height: 100%; }
+      body {
+        display: flex;
+        flex-direction: column;
+        font-family: "PingFang HK", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol";
+        background: #fafafa;
+        color: #111;
+      }
+      html[data-theme="dark"] body { background: #1a1a1a; color: #e5e5e5; }
+      nav { display: flex; align-items: center; gap: 1rem; padding: 0.75rem 2rem; }
+      nav .nav-link { font-size: 0.875rem; color: inherit; text-decoration: none; padding: 0.25rem 0; }
+      nav .nav-link:first-child { font-weight: 600; margin-right: 1rem; }
+      .push-right { margin-left: auto; }
+      #theme-toggle { background: none; border: none; outline: none; padding: 0.25rem 0.5rem; cursor: pointer; font-family: inherit; font-size: 1rem; line-height: 1; color: inherit; }
+      .demo { flex: 1; min-height: 0; margin: 0 2rem 2rem; border: 1px solid #e5e5e5; border-radius: 0.5rem; overflow: hidden; }
+      html[data-theme="dark"] .demo { border-color: #333; }
+      #cal { width: 100%; height: 100%; }
     </style>
   </head>
   <body>
-    <div id="cal"></div>
+    <nav>
+      <a href="/" class="nav-link">primavera-ui dev</a>
+      <span class="nav-link">Cal</span>
+      <button id="theme-toggle" class="push-right" aria-label="Toggle theme"></button>
+    </nav>
+    <div class="demo">
+      <div id="cal"></div>
+    </div>
     <script type="module" src="./cal.ts"></script>
   </body>
 </html>
