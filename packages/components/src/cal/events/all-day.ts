@@ -36,6 +36,8 @@ export class AllDayEvents {
         const y = laneIndex * 26;
         const div = document.createElement("div");
         div.classList.add("all-day-event", `col_${event.color}`);
+        div.dataset.eventId = event.id;
+        if (this.cal.selection.has(event.id)) div.classList.add("selected");
         div.style.transform = `translate(${x}px) translateY(${y}px)`;
         div.style.width = `${this.cal.transform.dayPx * event.durationDays - 3}px`; // TODO: We need to actually vary it!
         div.innerText = event.title;
@@ -59,6 +61,8 @@ export class AllDayEvents {
       );
       const div = document.createElement("div");
       div.classList.add("all-day-event", `col_${event.color}`);
+      div.dataset.eventId = event.id;
+      if (this.cal.selection.has(event.id)) div.classList.add("selected");
       div.style.transform = `translate(${x}px)`;
       div.style.width = `${this.cal.transform.dayPx * event.dayLength - 3}px`; // TODO: We need to actually vary it!
       div.innerText = event.title;

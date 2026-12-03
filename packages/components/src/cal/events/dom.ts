@@ -9,17 +9,24 @@ import {
 } from "../time";
 import { AllDayEvents } from "./all-day";
 import { DayLayout, EventLayout } from "./layout";
+import { EventSelection } from "./selection";
 import expandIcon from "../icons/expand.svg?raw";
 import collapseIcon from "../icons/collapse.svg?raw";
 
-function EventEl(layout: EventLayout, event: CalendarEvent) {
+function EventEl(
+  layout: EventLayout,
+  event: CalendarEvent,
+  selected: boolean,
+) {
   const div = document.createElement("div");
   div.classList.add("event", `col_${event.color}`);
+  if (selected) div.classList.add("selected");
+  div.dataset.eventId = event.id;
   div.style.top = `${layout.y}px`;
   div.style.left = `${layout.x * 100}%`;
   div.style.height = `${layout.height}px`;
   div.style.width = `${layout.width * 100}%`;
-  div.style.zIndex = layout.segment.toString();
+  div.style.setProperty("--segment", layout.segment.toString()); // z-index, see css.ts
   if (!layout.startsToday) {
     div.style.borderRadius = "0 0 2px 2px";
   }
@@ -124,13 +131,14 @@ export function appendDayLayout(
   container: HTMLElement,
   layout: DayLayout,
   data: Map<string, CalendarEvent>,
+  selection: EventSelection,
 ) {
   // Create events
   const events: HTMLDivElement[] = [];
   layout.map.forEach((eventLayout) => {
     const event = data.get(eventLayout.id);
     if (event) {
-      events.push(EventEl(eventLayout, event));
+      events.push(EventEl(eventLayout, event, selection.has(event.id)));
     } else {
       console.warn(`Event ${eventLayout.id} not found in data cache`);
     }

@@ -216,6 +216,7 @@ export class EventRenderCoordinator {
           domData.data.getElementsByClassName("day-events")[0] as HTMLElement, // TODO: eh enumeration/text match look up...
           layout.data,
           idData.data,
+          this.cal.selection,
         );
         this.renderedCache.set(dateVal, new CacheEntry(true));
       }

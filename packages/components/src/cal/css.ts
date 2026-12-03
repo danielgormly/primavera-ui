@@ -84,6 +84,17 @@ export function createCalStyleTag(instanceId: string) {
       transition: background 0.05s;
       overflow: hidden;
       padding: 0.25em;
+      z-index: var(--segment, 0);
+    }
+    /* Selected events sit on a plane above every unselected sibling, keeping their own
+       segment order within it. The day-events transform makes each day its own stacking
+       context, so the offset only needs to exceed a single day's segment count. */
+    #${instanceId} .event.selected {
+      z-index: calc(var(--segment, 0) + 10000);
+    }
+    #${instanceId} .event.selected,
+    #${instanceId} .all-day-event.selected {
+      box-shadow: inset 0 0 0 1.5px currentColor;
     }
     #${instanceId}.dark .event {
       border: 1px solid var(--black);

@@ -19,6 +19,7 @@ import {
   TimesEl,
 } from "./events/dom";
 import { AllDayEvents } from "./events/all-day";
+import { EventSelection } from "./events/selection";
 
 type TimeFormat = "24hr" | "12hr";
 
@@ -66,6 +67,7 @@ export class PrimaveraCal {
   // current scene objects
   hover: [number, number] | null = null; // relative date, time 0-24
   coordinator = new EventRenderCoordinator(this);
+  selection = new EventSelection(this);
   stats?: { begin: () => void; end: () => void };
   // Interactions
   dragSelect = false;
@@ -161,6 +163,9 @@ export class PrimaveraCal {
     scrollable.addEventListener("mousedown", (event: MouseEvent) => {
       this.mouseDown(event);
     });
+    scrollable.addEventListener("click", (event: MouseEvent) => {
+      this.click(event);
+    });
     scrollable.addEventListener("keydown", (event: KeyboardEvent) => {
       this.keyDown(event);
     });
@@ -253,6 +258,10 @@ export class PrimaveraCal {
     this.animateScrollToDay(day);
   };
   keyDown(event: KeyboardEvent) {
+    if (event.key === "Escape" && this.selection.ids.size) {
+      this.selection.clear();
+      return;
+    }
     if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
     if (event.shiftKey || event.altKey || event.ctrlKey || event.metaKey) return;
     if (!this.scrollable) return;
@@ -282,6 +291,24 @@ export class PrimaveraCal {
   }
   mouseMove(_: MouseEvent) {
     this.act();
+  }
+  // Click selects an event; shift/cmd/ctrl-click adds or removes it. Clicking empty grid clears.
+  click(event: MouseEvent) {
+    const target = event.target as Element | null;
+    if (!target) return;
+    const additive = event.shiftKey || event.metaKey || event.ctrlKey;
+    const eventEl = target.closest<HTMLElement>("[data-event-id]");
+    const id = eventEl?.dataset.eventId;
+    if (id) {
+      if (additive) this.selection.toggle(id);
+      else this.selection.set([id]);
+      return;
+    }
+    if (additive) return;
+    if (target.closest(".day-events, .all-day, .all-day-events")) {
+      if (target.closest(".all-day-event-count")) return; // expands instead
+      this.selection.clear();
+    }
   }
   mouseDown(event: MouseEvent) {
     // TODO: This may have to go in interactions/ui-objects - or just check if we've hit something
