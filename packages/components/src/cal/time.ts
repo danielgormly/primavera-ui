@@ -1,11 +1,14 @@
 export const oneDayMs = 864e5;
 
+// Local midnight of the Monday on or before the given date
+export const getStartOfWeek = (date: Date) => {
+  const daysSinceMonday = (date.getDay() + 6) % 7;
+  return new Date(date.getFullYear(), date.getMonth(), date.getDate() - daysSinceMonday);
+};
+
+// UTC midnight timestamp carrying the local date of the start of the week
 export const getStartOfWeekUTC = (date: Date) => {
-  const dayOfWeek = date.getDay();
-  const daysSinceMonday = dayOfWeek === 0 ? 6 : dayOfWeek - 1;
-  const mondayDate = new Date(date);
-  mondayDate.setDate(date.getDate() - daysSinceMonday);
-  return utcMidnight(mondayDate);
+  return utcZeroDate(getStartOfWeek(date)).valueOf();
 };
 
 // Warning: this is the UTC date midnight (i.e. the 0th millisecond of the day, of the UTC moment of the day)
@@ -32,13 +35,8 @@ export function isTodayUTC(utcDate: Date) {
 }
 
 export function validateUTCMidnight(date: Date) {
-  const hours = date.getHours();
-  if (date.valueOf() % (24 * 60 * 60 * 1000) !== 0) {
+  if (date.valueOf() % oneDayMs !== 0) {
     throw new Error("localZeroDate expects 0:00:00 timestamp");
-  }
-  const tzOffset = date.getTimezoneOffset();
-  if (hours !== Math.abs(tzOffset / 60)) {
-    throw new Error("localZeroDate did not received UTC 0hrs");
   }
   return true;
 }
@@ -91,8 +89,10 @@ export const getDateArray = (startDate: number, dayCount: number): Date[] => {
   return arr;
 };
 
+// Expects a UTC midnight date (as used for day columns)
 export function isWeekend(date: Date) {
-  return date.getDay() === 0 || date.getDay() === 6;
+  const day = date.getUTCDay();
+  return day === 0 || day === 6;
 }
 
 export class DayRange {
@@ -152,7 +152,7 @@ export function getTimeZoneName(date: Date = new Date()) {
 
 export function ddmm(dateNum: number) {
   const date = new Date(dateNum);
-  return `${date.getDate().toString().padStart(2, "0")}/${date.getMonth().toString().padStart(2, "0")}`;
+  return `${date.getDate().toString().padStart(2, "0")}/${(date.getMonth() + 1).toString().padStart(2, "0")}`;
 }
 
 export function timeToY(date: Date, hourPx: number) {

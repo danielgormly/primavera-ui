@@ -1,5 +1,11 @@
 import { CalendarEvent } from "../model";
-import { localZeroDate, oneDayMs, timeToY, utcZeroDate } from "../time";
+import {
+  addDaysNumber,
+  localZeroDate,
+  oneDayMs,
+  timeToY,
+  utcZeroDate,
+} from "../time";
 
 export interface EventLayout {
   id: string;
@@ -48,8 +54,8 @@ export function calcDayLayout(
     let i = 0; // segment number
     while (true) {
       const lastPos = segPosMap.get(i);
-      // If segment is empty, or posY exists after last position in segment
-      if (!lastPos || posY > lastPos) {
+      // If segment is empty, or posY starts at/after the last position in segment
+      if (lastPos === undefined || posY >= lastPos) {
         segPosMap.set(i, posY + height);
         break;
       }
@@ -71,7 +77,7 @@ export function calcDayLayout(
       clusterMinY = posY; // triggers for first cluster only
     }
     // condition checking next position is clear of previous, and we are passed the first cluster
-    if (posY > clusterMaxY && clusterMaxY > 0) {
+    if (posY >= clusterMaxY && clusterMaxY > 0) {
       // Reset & move
       maxSegments = 1;
       clusterMinY = posY;
@@ -87,14 +93,14 @@ export function calcDayLayout(
     return clusterIndex;
   }
 
-  const tomorrow = clip + 864e5;
+  const tomorrow = addDaysNumber(clip, 1); // local midnight; DST days are 23/25h
 
   events.forEach((event) => {
     const startTime = event.start < clip ? clip : event.start;
     const endTime = event.end > tomorrow ? tomorrow : event.end;
-    const height = Math.max((endTime - startTime) / 1000 / 60, 22);
+    const height = Math.max(((endTime - startTime) / 36e5) * hourHeight, 22);
     const y = timeToY(new Date(startTime), hourHeight);
-    const startsToday = event.start > clip;
+    const startsToday = event.start >= clip;
     const segment = nextSegment(y, height);
     const cluster = nextCluster(y, height, segment);
     layoutMap.set(event.id, {
@@ -192,6 +198,13 @@ export function calcAllDayContracted(
       trackedEventDates = [];
     }
   });
+  // Flush an event still being tracked at the end of the range
+  if (trackedEvent) {
+    events.push(
+      Object.assign(trackedEvent, { dayLength: trackedEventDates.length }),
+    );
+    trackedEventDates.forEach((d) => labels.set(d, 0));
+  }
   return {
     events,
     labels,

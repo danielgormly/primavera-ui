@@ -1,6 +1,6 @@
 import { PrimaveraCal } from "../cal";
 import { CalendarEvent } from "../model";
-import { localZeroDate } from "../time";
+import { addDays, localZeroDate } from "../time";
 import { DayLayout } from "./layout";
 import { CacheEntry } from "../utils/cache";
 import { appendDayLayout, CalHeaderCol, DayEl } from "./dom";
@@ -155,18 +155,16 @@ export class EventRenderCoordinator {
       const data = this.dataCache.get(dateVal);
       if (!data || !data.fresh) {
         const localZero = localZeroDate(date);
-        const events = this.cal.db.getEvents(
-          localZero,
-          new Date(localZero.valueOf() + 864e5),
-        );
+        const events = this.cal.db.getEvents(localZero, addDays(localZero, 1)); // DST days are 23/25h
         const eventIdMap = new Map<string, CalendarEvent>();
         events.forEach((event) => {
           eventIdMap.set(event.id, event);
         });
         const shortTermEvents = events.filter((event) => {
+          // Duration alone misses all-day events on 23h DST days
           if (
-            event.end.valueOf() - event.start.valueOf() >=
-            24 * 60 * 60 * 1000
+            event.allDay ||
+            event.end.valueOf() - event.start.valueOf() >= 24 * 60 * 60 * 1000
           ) {
             const day = this.allDayCache.data.get(dateVal);
             if (day) {

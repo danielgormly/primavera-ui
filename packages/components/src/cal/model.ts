@@ -21,12 +21,14 @@ export class CalendarEvent {
   title: string;
   start: Date;
   end: Date;
+  allDay: boolean;
   color: string;
   constructor(props: CalendarEventConstructorProps) {
     this.id = props.id || (idx++).toString(); // TODO: better id func
     this.title = props.title || "";
     this.start = props.start || new Date();
     this.color = props.color;
+    this.allDay = props.allDay;
     this.end =
       props.end ||
       new Date(new Date().setMinutes(new Date().getMinutes() + 15));
@@ -41,6 +43,7 @@ export class CalendarEvent {
       title: this.title,
       start: this.start,
       end: this.end,
+      allDay: this.allDay,
       color: this.color,
     };
   }

@@ -10,8 +10,9 @@ describe("localZeroDate", () => {
     t.expect(localDate.getMinutes()).toBe(0);
     t.expect(localDate.getSeconds()).toBe(0);
     t.expect(localDate.getMilliseconds()).toBe(0);
-    const hours = localDate.getTimezoneOffset() / 60;
-    t.expect(utcDate.getHours() + hours).equals(0);
+    // Same calendar date as the UTC input, in any timezone
+    t.expect(localDate.getDate()).toBe(utcDate.getUTCDate());
+    t.expect(localDate.getMonth()).toBe(utcDate.getUTCMonth());
   });
 });
 
@@ -26,8 +27,9 @@ describe("localZeroDate", () => {
     t.expect(localDate.getMinutes()).toBe(0);
     t.expect(localDate.getSeconds()).toBe(0);
     t.expect(localDate.getMilliseconds()).toBe(0);
-    const hours = localDate.getTimezoneOffset() / 60;
-    t.expect(utcDate.getHours() + hours).equals(0);
+    // Same calendar date as the UTC input, in any timezone
+    t.expect(localDate.getDate()).toBe(utcDate.getUTCDate());
+    t.expect(localDate.getMonth()).toBe(utcDate.getUTCMonth());
   });
 });
 

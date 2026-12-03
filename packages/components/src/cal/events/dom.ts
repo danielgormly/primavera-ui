@@ -175,22 +175,14 @@ export function TimesEl(cal: PrimaveraCal) {
   labels.className = "time-label-col";
 
   let pxOffset = 0;
-  const now = new Date();
-  const y = cal.transform.timeToY(now);
-
   for (let i = 0; i <= 24; i++) {
     if (i >= 1 && i <= 24) {
-      if (Math.abs(pxOffset - y) < cal.TIME_FONT_SIZE) {
-        // Hides time if obscured by current hour
-        // TODO: This needs to be updated at least ever
-      } else {
-        const label = document.createElement("div");
-        label.className = "time-grid-label";
-        label.textContent = `${i.toString().padStart(2, "0")}:00`;
-        label.style.right = `${cal.transform.margin}px`;
-        label.style.top = `${pxOffset}px`;
-        labels.appendChild(label);
-      }
+      const label = document.createElement("div");
+      label.className = "time-grid-label";
+      label.textContent = `${i.toString().padStart(2, "0")}:00`;
+      label.style.right = `${cal.transform.margin}px`;
+      label.style.top = `${pxOffset}px`;
+      labels.appendChild(label);
     }
     pxOffset += cal.transform.hourPx;
   }
@@ -198,12 +190,11 @@ export function TimesEl(cal: PrimaveraCal) {
 }
 
 // TODO: Only display now marker when view has current date
-// TODO: Don't update unless time actually changes
-// - might be better to use set interval instead of updating on tick
 export class NowMarker {
   cal: PrimaveraCal;
   label: HTMLDivElement;
   marker: HTMLDivElement;
+  lastKey = ""; // minute + hourPx last rendered; skips DOM writes when unchanged
   constructor(cal: PrimaveraCal) {
     this.cal = cal;
     const label = document.createElement("div");
@@ -215,11 +206,28 @@ export class NowMarker {
     this.update();
     return this;
   }
+  // Cheap enough to call every frame
   update() {
     const now = new Date();
-    this.label.innerText = getTime(now.valueOf());
+    const time = getTime(now.valueOf());
+    const { hourPx } = this.cal.transform;
+    const key = `${time}_${hourPx}`;
+    if (key === this.lastKey) return;
+    this.lastKey = key;
+    this.label.innerText = time;
     const y = this.cal.transform.timeToY(now);
-    this.label.style.top = `${y}px`; // TODO: 50 is dynamic
-    this.marker.style.top = `${y}px`; // TODO: 50 is dynamic
+    this.label.style.top = `${y}px`;
+    this.marker.style.top = `${y}px`;
+    // Hide hour labels obscured by the now label
+    const hourLabels = this.label.parentElement?.getElementsByClassName(
+      "time-grid-label",
+    );
+    if (!hourLabels) return;
+    for (let i = 0; i < hourLabels.length; i++) {
+      const el = hourLabels[i] as HTMLElement;
+      const labelY = (i + 1) * hourPx;
+      el.style.visibility =
+        Math.abs(labelY - y) < this.cal.TIME_FONT_SIZE ? "hidden" : "";
+    }
   }
 }

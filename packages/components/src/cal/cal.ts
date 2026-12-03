@@ -7,7 +7,7 @@ import {
   darkEventSchemes,
 } from "./colours";
 import { EventDB } from "./state";
-import { getStartOfWeekUTC, utcZeroDate } from "./time";
+import { getStartOfWeek, utcZeroDate } from "./time";
 import { EventRenderCoordinator } from "./events/coordinator";
 import { createCalStyleTag, createColoursStyleTag } from "./css";
 import {
@@ -108,6 +108,7 @@ export class PrimaveraCal {
     scrollable.append(scrollChild);
     container.appendChild(scrollable);
     labels.appendChild(nowMarker.label);
+    nowMarker.lastKey = ""; // re-run now that the label has hour labels as siblings
     scrollChild.appendChild(nowMarker.marker);
     header.appendChild(allDayEvents.container);
     scrollChild.appendChild(this.header);
@@ -190,8 +191,9 @@ export class PrimaveraCal {
     scrollable.addEventListener("touchcancel", touchEnd, { passive: true });
     this.frame();
     this.resizeCal();
-    this.scrollTo(new Date(getStartOfWeekUTC(new Date())));
+    this.scrollTo(getStartOfWeek(new Date()));
   };
+  // Scrolls the local calendar day of `date` flush against the time column
   scrollTo(date: Date) {
     const x =
       this.transform.dateToX(utcZeroDate(date).valueOf()) -
@@ -366,7 +368,6 @@ export class PrimaveraCal {
       this.coordinator.resize();
     }
     this.transform.updateClipspace();
-    this.nowMarker?.update();
     this.coordinator.tick();
   }
   frame() {
@@ -375,6 +376,7 @@ export class PrimaveraCal {
       if (performance.now() - this.lastAction < 100) {
         this.draw();
       }
+      this.nowMarker?.update(); // keeps ticking while idle; no-op unless the minute changes
       this.frame();
       this.stats?.end();
     });
