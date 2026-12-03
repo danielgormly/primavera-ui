@@ -1,4 +1,12 @@
+import { Pane } from "tweakpane";
+import * as EssentialsPlugin from "@tweakpane/plugin-essentials";
 import { PrimaveraCal, EventDB } from "../src/cal";
+import type { CalendarEventConstructorProps } from "../src/cal";
+
+// Generated event count and seed live in the URL so a reload reproduces the same data
+const url = new URL(location.href);
+const eventCount = Number(url.searchParams.get("events") ?? 0);
+const seed = Number(url.searchParams.get("seed") ?? 1);
 
 const db = new EventDB();
 const today = new Date();
@@ -21,23 +29,118 @@ db.loadEvents([
     allDay: true,
     color: "yellow",
   },
+  ...generateEvents(eventCount, seed),
 ]);
 db.ready = true;
 
 const cal = new PrimaveraCal(db);
-cal.mount(document.getElementById("cal")!);
+cal.mount(document.getElementById("cal")! as HTMLDivElement);
 
 // The cal only picks up its colours once a theme is set; follow the page theme like the docs demo
 const root = document.documentElement;
 const toggle = document.getElementById("theme-toggle")!;
+const params = {
+  theme: (root.getAttribute("data-theme") === "dark" ? "dark" : "light") as
+    | "light"
+    | "dark",
+  daysVisible: cal.transform.daysVisible,
+  events: eventCount,
+  seed,
+};
 function applyTheme(theme: "light" | "dark") {
+  params.theme = theme;
   root.setAttribute("data-theme", theme);
   toggle.textContent = theme === "light" ? "☼" : "☾";
+  localStorage.setItem("theme", theme);
   cal.changeTheme(theme);
+  pane?.refresh();
 }
-applyTheme(root.getAttribute("data-theme") === "dark" ? "dark" : "light");
 toggle.addEventListener("click", () => {
-  const next = root.getAttribute("data-theme") === "dark" ? "light" : "dark";
-  localStorage.setItem("theme", next);
-  applyTheme(next);
+  applyTheme(params.theme === "dark" ? "light" : "dark");
 });
+
+// Controls
+// Own fixed container: Tweakpane's default wrapper has no z-index and sits under the cal's layers
+const paneContainer = document.createElement("div");
+paneContainer.style.cssText =
+  "position:fixed;top:8px;right:8px;width:256px;z-index:1000;max-height:calc(100vh - 16px);overflow-y:auto;";
+document.body.appendChild(paneContainer);
+const pane = new Pane({ title: "Controls", container: paneContainer });
+pane.registerPlugin(EssentialsPlugin);
+applyTheme(params.theme);
+
+const fpsGraph = pane.addBlade({ view: "fpsgraph", label: "fps", rows: 2 }) as unknown as {
+  begin(): void;
+  end(): void;
+};
+cal.enableStats(fpsGraph);
+
+const view = pane.addFolder({ title: "View" });
+view
+  .addBinding(params, "theme", { options: { light: "light", dark: "dark" } })
+  .on("change", ({ value }) => applyTheme(value));
+view
+  .addBinding(params, "daysVisible", { label: "days", min: 1, max: 31, step: 1 })
+  .on("change", ({ value }) => cal.setDaysVisible(value));
+view.addButton({ title: "This week" }).on("click", () => {
+  const start = new Date();
+  start.setDate(start.getDate() - ((start.getDay() + 6) % 7)); // Monday
+  cal.scrollTo(start);
+});
+view.addButton({ title: "Today" }).on("click", () => cal.scrollTo(new Date()));
+
+const data = pane.addFolder({ title: "Data" });
+data.addBinding(params, "events", { label: "random", min: 0, max: 5000, step: 50 });
+data.addBinding(params, "seed", { min: 1, max: 999, step: 1 });
+data.addButton({ title: "Regenerate (reload)" }).on("click", () => {
+  url.searchParams.set("events", String(params.events));
+  url.searchParams.set("seed", String(params.seed));
+  location.href = url.toString();
+});
+data.addButton({ title: "New seed" }).on("click", () => {
+  params.seed = Math.floor(Math.random() * 999) + 1;
+  pane.refresh();
+});
+
+// Random events spread over ±6 weeks from today; ~15% all-day
+function generateEvents(count: number, seed: number): CalendarEventConstructorProps[] {
+  const rand = mulberry32(seed);
+  const colors = ["blue", "yellow"];
+  const titles = ["Sync", "Review", "Lunch", "Planning", "1:1", "Focus", "Retro", "Call", "Demo"];
+  const events: CalendarEventConstructorProps[] = [];
+  for (let i = 0; i < count; i++) {
+    const day = new Date(today);
+    day.setDate(day.getDate() + Math.floor(rand() * 84) - 42);
+    const allDay = rand() < 0.15;
+    let start: Date, end: Date;
+    if (allDay) {
+      start = day;
+      end = new Date(day);
+      end.setDate(end.getDate() + 1 + Math.floor(rand() * 3));
+    } else {
+      const startMin = (6 * 4 + Math.floor(rand() * 15 * 4)) * 15; // 06:00–20:45
+      const durMin = (1 + Math.floor(rand() * 12)) * 15; // 15m–3h
+      start = new Date(day.valueOf() + startMin * 60_000);
+      end = new Date(start.valueOf() + durMin * 60_000);
+    }
+    events.push({
+      id: `gen-${i}`,
+      title: titles[Math.floor(rand() * titles.length)],
+      start,
+      end,
+      allDay,
+      color: colors[Math.floor(rand() * colors.length)],
+    });
+  }
+  return events;
+}
+
+function mulberry32(a: number) {
+  return () => {
+    a |= 0;
+    a = (a + 0x6d2b79f5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}

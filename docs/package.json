@@ -10,9 +10,9 @@
   },
   "dependencies": {
     "@primavera-ui/components": "workspace:*",
-    "astro": "6.1.9"
+    "astro": "7.4.14"
   },
   "devDependencies": {
-    "astro-expressive-code": "^0.41.7"
+    "astro-expressive-code": "^0.44.4"
   }
 }

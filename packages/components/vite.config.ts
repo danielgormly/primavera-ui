@@ -10,11 +10,11 @@ export default defineConfig({
     emptyOutDir: true,
     lib: {
       entry: {
-        index: resolve(__dirname, "src/index.ts"),
-        otp: resolve(__dirname, "src/otp/index.ts"),
-        dnd: resolve(__dirname, "src/dnd/index.ts"),
-        "dnd-solid": resolve(__dirname, "src/dnd/solid/index.ts"),
-        cal: resolve(__dirname, "src/cal/index.ts"),
+        index: resolve(import.meta.dirname, "src/index.ts"),
+        otp: resolve(import.meta.dirname, "src/otp/index.ts"),
+        dnd: resolve(import.meta.dirname, "src/dnd/index.ts"),
+        "dnd-solid": resolve(import.meta.dirname, "src/dnd/solid/index.ts"),
+        cal: resolve(import.meta.dirname, "src/cal/index.ts"),
       },
       formats: ["es"],
     },
