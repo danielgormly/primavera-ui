@@ -25,6 +25,9 @@ export function createCalStyleTag(instanceId: string) {
       color: #a0a0a0;
       background: var(--black);
     }
+    #${instanceId} {
+      --day-gap-right: 8px;
+    }
     #${instanceId} .events-container {
       position: absolute;
       top: 0;
@@ -84,7 +87,11 @@ export function createCalStyleTag(instanceId: string) {
       transition: background 0.05s;
       overflow: hidden;
       padding: 0.25em;
+      padding-left: calc(0.25em + 3px); /* clears the pill */
       z-index: var(--segment, 0);
+      /* Layout x/width are fractions of the day, minus a gap kept clear on its right */
+      left: calc(var(--x) * (100% - var(--day-gap-right)));
+      width: calc(var(--w) * (100% - var(--day-gap-right)));
     }
     /* Selected events sit on a plane above every unselected sibling, keeping their own
        segment order within it. The day-events transform makes each day its own stacking
@@ -313,7 +320,7 @@ export function createCalStyleTag(instanceId: string) {
       border-radius: 3px;
       display: flex;
       align-items: center;
-      padding-left: 0.5em;
+      padding-left: calc(0.25em + 3px); /* clears the pill */
       box-sizing: border-box;
       user-select: none;
       -webkit-user-select: none;
@@ -398,19 +405,34 @@ export function createColoursStyleTag(
     `#${instanceId}.${theme} .event${state}, #${instanceId}.${theme} .all-day-event${state}`;
   eventColoursCSS += `
     #${instanceId} .event, #${instanceId} .all-day-event { background: var(--event-bg); }
+    /* Accent: full-strength colour for the pill and selected bg. Uses the scheme's
+       selected colour, else derives one from the bg. */
+    ${ev("dark")} {
+      --event-accent: var(--event-selected-bg, oklch(from var(--event-bg) calc(l + 0.15) calc(c * 2 + 0.05) h));
+    }
+    ${ev("light")} {
+      /* Pastel bgs have too little chroma to scale; take only the hue, at full colour */
+      --event-accent: var(--event-selected-bg, oklch(from var(--event-bg) 0.8 0.16 h));
+    }
     /* Hover: 10% towards white (dark) / black (light) */
     ${ev("dark", ":hover")} { background: color-mix(in oklab, var(--event-bg), white 10%); }
     ${ev("light", ":hover")} { background: color-mix(in oklab, var(--event-bg), black 10%); }
-    /* Selected: more saturated, brighter (dark) / darker (light), high-contrast text.
-       Declared after :hover at equal specificity, so it wins while hovered too. */
-    ${ev("dark", ".selected")} {
-      background: var(--event-selected-bg, oklch(from var(--event-bg) calc(l + 0.15) calc(c * 2 + 0.05) h));
-      color: white;
+    /* Selected: accent bg, high-contrast text. Declared after :hover at equal
+       specificity, so it wins while hovered too. */
+    ${ev("dark", ".selected")} { background: var(--event-accent); color: white; }
+    ${ev("light", ".selected")} { background: var(--event-accent); color: #1a1a1a; }
+    /* Bar flush along the left edge; takes the text colour when selected so it stays visible on the accent bg */
+    #${instanceId} .event::before, #${instanceId} .all-day-event::before {
+      content: "";
+      position: absolute;
+      left: 0;
+      top: 0;
+      bottom: 0;
+      width: 3px; /* flush; the event's rounded overflow clips its corners */
+      background: var(--event-accent);
     }
-    ${ev("light", ".selected")} {
-      /* Fallback: pastel bgs have too little chroma to scale; take only the hue, at full colour */
-      background: var(--event-selected-bg, oklch(from var(--event-bg) 0.8 0.16 h));
-      color: #1a1a1a;
+    #${instanceId} .event.selected::before, #${instanceId} .all-day-event.selected::before {
+      background: currentColor;
     }
   `;
   style.textContent = eventColoursCSS;

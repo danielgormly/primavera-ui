@@ -23,9 +23,9 @@ function EventEl(
   if (selected) div.classList.add("selected");
   div.dataset.eventId = event.id;
   div.style.top = `${layout.y}px`;
-  div.style.left = `${layout.x * 100}%`;
+  div.style.setProperty("--x", layout.x.toString()); // left/width, see css.ts
   div.style.height = `${layout.height}px`;
-  div.style.width = `${layout.width * 100}%`;
+  div.style.setProperty("--w", layout.width.toString());
   div.style.setProperty("--segment", layout.segment.toString()); // z-index, see css.ts
   if (!layout.startsToday) {
     div.style.borderRadius = "0 0 2px 2px";
