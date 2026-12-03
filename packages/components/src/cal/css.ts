@@ -92,10 +92,6 @@ export function createCalStyleTag(instanceId: string) {
     #${instanceId} .event.selected {
       z-index: calc(var(--segment, 0) + 10000);
     }
-    #${instanceId} .event.selected,
-    #${instanceId} .all-day-event.selected {
-      box-shadow: inset 0 0 0 1.5px currentColor;
-    }
     #${instanceId}.dark .event {
       border: 1px solid var(--black);
     }
@@ -386,21 +382,37 @@ export function createColoursStyleTag(
 ) {
   const style = document.createElement("style");
   style.id = `${instanceId}-colours`;
+  // Each colour class only sets its base colours; hover/selected derive from --event-bg
   let eventColoursCSS = "";
   for (let key of Object.keys(lightScheme)) {
     let scheme = lightScheme[key as keyof EventSchemes];
-    eventColoursCSS = eventColoursCSS.concat(`#${instanceId}.light .col_${key} {
-      background: ${scheme.bg};
-      color: ${scheme.text};
-    }  #${instanceId}.light .col_${key}:hover { background: ${scheme.fg} }`);
+    const selected = scheme.selected ? ` --event-selected-bg: ${scheme.selected};` : "";
+    eventColoursCSS += `#${instanceId}.light .col_${key} { --event-bg: ${scheme.bg};${selected} color: ${scheme.text}; }`;
   }
   for (let key of Object.keys(darkScheme)) {
     let scheme = darkScheme[key as keyof EventSchemes];
-    eventColoursCSS = eventColoursCSS.concat(`#${instanceId}.dark .col_${key} {
-      background: ${scheme.bg};
-      color: ${scheme.text};
-    } #${instanceId}.dark .col_${key}:hover { background: ${scheme.fg} }`);
+    const selected = scheme.selected ? ` --event-selected-bg: ${scheme.selected};` : "";
+    eventColoursCSS += `#${instanceId}.dark .col_${key} { --event-bg: ${scheme.bg};${selected} color: ${scheme.text}; }`;
   }
+  const ev = (theme: string, state = "") =>
+    `#${instanceId}.${theme} .event${state}, #${instanceId}.${theme} .all-day-event${state}`;
+  eventColoursCSS += `
+    #${instanceId} .event, #${instanceId} .all-day-event { background: var(--event-bg); }
+    /* Hover: 10% towards white (dark) / black (light) */
+    ${ev("dark", ":hover")} { background: color-mix(in oklab, var(--event-bg), white 10%); }
+    ${ev("light", ":hover")} { background: color-mix(in oklab, var(--event-bg), black 10%); }
+    /* Selected: more saturated, brighter (dark) / darker (light), high-contrast text.
+       Declared after :hover at equal specificity, so it wins while hovered too. */
+    ${ev("dark", ".selected")} {
+      background: var(--event-selected-bg, oklch(from var(--event-bg) calc(l + 0.15) calc(c * 2 + 0.05) h));
+      color: white;
+    }
+    ${ev("light", ".selected")} {
+      /* Fallback: pastel bgs have too little chroma to scale; take only the hue, at full colour */
+      background: var(--event-selected-bg, oklch(from var(--event-bg) 0.8 0.16 h));
+      color: #1a1a1a;
+    }
+  `;
   style.textContent = eventColoursCSS;
   document.head.appendChild(style);
   return style;

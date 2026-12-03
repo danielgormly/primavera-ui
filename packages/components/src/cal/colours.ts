@@ -116,6 +116,7 @@ export interface EventColorScheme {
   text: RGBA;
   bg: RGBA;
   fg: RGBA;
+  selected?: RGBA; // Selected bg; derived from bg when omitted (see css.ts)
   shadow: RGBA; // Kept as string for alpha values
 }
 
@@ -131,6 +132,7 @@ const yellowLight: EventColorScheme = {
   text: new RGBA(89, 76, 48), // Darker yellow-brown for readable text
   bg: new RGBA(255, 251, 217), // Very light cream/yellow background
   fg: new RGBA(251, 243, 185), // Muted golden yellow foreground
+  selected: new RGBA(255, 238, 100),
   shadow: new RGBA(0, 0, 0, 0.067), // Same subtle shadow
 };
 
@@ -138,6 +140,7 @@ const blueLight: EventColorScheme = {
   text: new RGBA(56, 84, 112), // Deeper pastel blue for text
   bg: new RGBA(213, 245, 255), // Soft sky blue background
   fg: new RGBA(209, 233, 246), // Gentle pastel blue foreground
+  selected: new RGBA(151, 191, 255),
   shadow: new RGBA(0, 0, 0, 0.067), // Same subtle shadow
 };
 
