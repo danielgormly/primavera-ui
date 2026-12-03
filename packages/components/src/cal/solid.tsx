@@ -1,4 +1,10 @@
-import { Accessor, createEffect, onCleanup, onMount, Signal } from "solid-js";
+import {
+  type Accessor,
+  type Signal,
+  createEffect,
+  onCleanup,
+  onSettled,
+} from "solid-js";
 import { PrimaveraCal } from "./cal";
 import { CalendarEvent } from "./model";
 import { EventDB } from "./state";
@@ -25,7 +31,7 @@ export function CalSolidWrapper(props: CalendarProps) {
   } else {
     cal = props.cal;
   }
-  onMount(() => {
+  onSettled(() => {
     if (domContainer) {
       if (props.stats) {
         cal.enableStats(props.stats);
@@ -33,9 +39,10 @@ export function CalSolidWrapper(props: CalendarProps) {
       cal.mount(domContainer);
     }
   });
-  createEffect(() => {
-    cal.changeTheme(props.theme());
-  });
+  createEffect(
+    () => props.theme(),
+    (theme) => cal.changeTheme(theme),
+  );
   onCleanup(() => {
     if (cal) {
       cal.cleanUp();

@@ -1,14 +1,13 @@
 import {
   createMemo,
   createSignal,
-  onMount,
+  onSettled,
   onCleanup,
   createEffect,
-  on,
   For,
   Show,
-  type JSX,
 } from "solid-js";
+import type { JSX } from "@solidjs/web";
 import { DndSource } from "../core/source";
 import { DndSelection } from "../core/selection";
 import {
@@ -96,6 +95,9 @@ export function Dnd<T>(props: DndProps<T>): JSX.Element {
   let controller: DndController | null = null;
   let source: DndSource<T> | null = null;
   let syncingControlledExpanded = false;
+  // Plain mirror of props.items for the imperative source, fed by the effect
+  // below — the source reads it outside any tracking scope
+  let latestItems: T[] = [];
 
   const isExpansionControlled = () => props.expandedKey !== undefined;
   const expandedKey = createMemo<Key | null>(() =>
@@ -118,7 +120,8 @@ export function Dnd<T>(props: DndProps<T>): JSX.Element {
     fillHeight: props.fillHeight ?? false,
   });
 
-  onMount(() => {
+  // Runs once the initial render has settled and refs are assigned
+  onSettled(() => {
     controller = new DndController({
       config: cfg(),
       host: { host: hostEl, parent: parentEl, listbox: listboxEl },
@@ -129,7 +132,7 @@ export function Dnd<T>(props: DndProps<T>): JSX.Element {
 
     source = new DndSource<T>({
       getKey: props.getKey,
-      getOrder: () => props.items.map(props.getKey),
+      getOrder: () => latestItems.map(props.getKey),
       getItem: (key) => keyIndex().get(key),
     });
 
@@ -208,32 +211,32 @@ export function Dnd<T>(props: DndProps<T>): JSX.Element {
     setVersion((v) => v + 1);
   });
 
-  // External item changes — re-sync source order
+  // External item changes — mirror for the source and re-sync its order.
+  // The initial run happens before onSettled builds the source.
   createEffect(
-    on(
-      () => props.items,
-      () => {
-        if (source) source.syncOrder();
-      },
-      { defer: true },
-    ),
+    () => props.items,
+    (items) => {
+      latestItems = items;
+      if (source) source.syncOrder();
+    },
   );
 
   // Live-track config changes (excluding ones that need re-init like dragType)
-  createEffect(() => {
-    if (!controller) return;
-    controller.setConfig(cfg());
+  createEffect(cfg, (config) => {
+    controller?.setConfig(config);
   });
 
-  createEffect(() => {
-    if (!controller || !isExpansionControlled()) return;
-    const next = props.expandedKey ?? null;
-    if (controller.getExpanded() !== next) {
+  // undefined = uncontrolled; null/key = controlled value
+  createEffect(
+    () => (isExpansionControlled() ? (props.expandedKey ?? null) : undefined),
+    (next) => {
+      if (!controller || next === undefined) return;
+      if (controller.getExpanded() === next) return;
       syncingControlledExpanded = true;
       controller.setExpanded(next);
       syncingControlledExpanded = false;
-    }
-  });
+    },
+  );
 
   onCleanup(() => {
     if (controller) {
@@ -385,11 +388,13 @@ export function Dnd<T>(props: DndProps<T>): JSX.Element {
 
   // After the host renders item DOM, give the controller a chance to
   // (re)attach the expansion observer to the inner element.
-  createEffect(() => {
-    renderKeys();
-    stateByKey();
-    queueMicrotask(() => controller?.syncExpansionObserver());
-  });
+  // Fresh tuple each run so the effect fires whenever either memo changes
+  createEffect(
+    () => [renderKeys(), stateByKey()],
+    () => {
+      queueMicrotask(() => controller?.syncExpansionObserver());
+    },
+  );
 
   // Imperative <style> element — emitting via JSX `<style>{expr}</style>` is
   // brittle (Solid's reactive child wrapper inserts marker comments into the
@@ -399,8 +404,8 @@ export function Dnd<T>(props: DndProps<T>): JSX.Element {
   // to `bottom:auto`, so the ResizeObserver only sees the outer's collapsed
   // height and the expanded item never grows.
   let styleEl!: HTMLStyleElement;
-  createEffect(() => {
-    if (styleEl) styleEl.textContent = styleSheet();
+  createEffect(styleSheet, (css) => {
+    if (styleEl) styleEl.textContent = css;
   });
 
   return (
@@ -458,7 +463,7 @@ export function Dnd<T>(props: DndProps<T>): JSX.Element {
                   data-sel-first={selFirst() ? "" : undefined}
                   data-sel-last={selLast() ? "" : undefined}
                   aria-selected={selected() ? "true" : "false"}
-                  draggable={isNative()}
+                  draggable={isNative() ? "true" : "false"}
                   onDragStart={(e) => {
                     if (isNative()) controller?.onNativeDragStart(e, key);
                   }}

@@ -1,6 +1,6 @@
 import { defineConfig } from "vite";
 import dts from "unplugin-dts/vite";
-import solid from "vite-plugin-solid";
+import solid from "@solidjs/vite-plugin";
 
 export default defineConfig({
   base: "./",
@@ -20,7 +20,7 @@ export default defineConfig({
       formats: ["es"],
     },
     rollupOptions: {
-      external: ["solid-js"],
+      external: ["solid-js", "@solidjs/web"],
       output: {
         manualChunks(id) {
           // Optional: Customize chunk splitting

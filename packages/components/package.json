@@ -36,20 +36,25 @@
     "@flatten-js/interval-tree": "^2.0.3"
   },
   "peerDependencies": {
-    "solid-js": "^1.9.0"
+    "solid-js": "^2.0.0",
+    "@solidjs/web": "^2.0.0"
   },
   "peerDependenciesMeta": {
     "solid-js": {
       "optional": true
+    },
+    "@solidjs/web": {
+      "optional": true
     }
   },
   "devDependencies": {
+    "@solidjs/vite-plugin": "^3.0.1",
+    "@solidjs/web": "^2.0.4",
     "@tweakpane/core": "^2",
     "@tweakpane/plugin-essentials": "^0.2.1",
-    "solid-js": "^1.9.20",
+    "solid-js": "^2.0.4",
     "tweakpane": "^4.0.5",
     "typescript": "^7.0.2",
-    "vite": "^8.4.1",
-    "vite-plugin-solid": "^2.11.17"
+    "vite": "^8.4.1"
   }
 }

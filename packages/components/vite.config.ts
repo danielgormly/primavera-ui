@@ -1,5 +1,5 @@
 import { defineConfig } from "vite";
-import solid from "vite-plugin-solid";
+import solid from "@solidjs/vite-plugin";
 import { resolve } from "path";
 
 export default defineConfig({
@@ -19,7 +19,7 @@ export default defineConfig({
       formats: ["es"],
     },
     rollupOptions: {
-      external: ["@flatten-js/interval-tree", "solid-js", "solid-js/web", "solid-js/store"],
+      external: ["@flatten-js/interval-tree", "solid-js", "@solidjs/web"],
     },
   },
 });
