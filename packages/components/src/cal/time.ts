@@ -59,14 +59,15 @@ export function localZeroDate(date: Date) {
   return newDate;
 }
 
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+
 export const getDateUTC = (date: Date, month = false) => {
   const days = ["Su", "Mo", "Tu", "We", "Th", "Fr", "Sa"];
   const day = days[date.getUTCDay()];
   const dateMonth = date.getUTCDate();
   const str = `${day} ${dateMonth.toString().padStart(2, "0")}`;
   if (month) {
-    const mo = date.getUTCMonth();
-    return `${str}/${(mo + 1).toString().padStart(2, "0")}`;
+    return `${str} ${MONTHS[date.getUTCMonth()]}`;
   }
   return str;
 };
@@ -75,8 +76,7 @@ export const getDate = (date: Date) => {
   const days = ["Su", "Mo", "Tu", "We", "Th", "Fr", "Sa"];
   const day = days[date.getDay()];
   const dateMonth = date.getDate();
-  const mo = date.getMonth();
-  return `${day} ${dateMonth.toString().padStart(2, "0")}/${(mo + 1).toString().padStart(2, "0")}`;
+  return `${day} ${dateMonth.toString().padStart(2, "0")} ${MONTHS[date.getMonth()]}`;
 };
 
 const relativeDay = (dateVal: number, relativeDays: number) => {

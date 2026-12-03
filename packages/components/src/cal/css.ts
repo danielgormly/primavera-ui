@@ -114,14 +114,17 @@ export function createCalStyleTag(instanceId: string) {
         border-bottom: 1px solid #1e1e1e;
     }
     #${instanceId} .date-label {
-      display: flex;
+      display: block;
       text-align: center;
       user-select: none;
       -webkit-user-select: none;
       cursor: default;
       height: 24px;
-      align-items: center;
-      justify-content: center;
+      line-height: 24px;
+      padding: 0 4px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
     }
     #${instanceId} .debug-date {
       display: none;
@@ -316,10 +319,13 @@ export function createCalStyleTag(instanceId: string) {
       height: 24px;
       top: 1px;
       left: 1px;
-      display: flex;
-      align-items: center;
-      padding: 0.5em;
+      display: block;
+      line-height: 24px;
+      padding: 0 0.5em;
       box-sizing: border-box;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
       user-select: none;
       -webkit-user-select: none;
       cursor: pointer;

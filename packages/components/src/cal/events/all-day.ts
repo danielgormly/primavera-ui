@@ -78,7 +78,9 @@ export class AllDayEvents {
         div.style.transform = `translate(${x}px)`;
         // TODO: Consider slotting these into the day header slot to avoid having to manually assign width
         div.style.width = `${this.cal.transform.dayPx}px`;
-        div.innerText = `${count} event${count > 1 ? "s" : ""}`;
+        const text = `${count} event${count > 1 ? "s" : ""}`;
+        div.innerText = text;
+        div.title = text;
         div.addEventListener("click", () =>
           this.cal.allDayEvents?.expand(),
         );

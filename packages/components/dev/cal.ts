@@ -39,7 +39,6 @@ cal.mount(document.getElementById("cal")! as HTMLDivElement);
 
 // The cal only picks up its colours once a theme is set; follow the page theme like the docs demo
 const root = document.documentElement;
-const toggle = document.getElementById("theme-toggle")!;
 const params = {
   theme: (root.getAttribute("data-theme") === "dark" ? "dark" : "light") as
     | "light"
@@ -52,14 +51,10 @@ const params = {
 function applyTheme(theme: "light" | "dark") {
   params.theme = theme;
   root.setAttribute("data-theme", theme);
-  toggle.textContent = theme === "light" ? "☼" : "☾";
   localStorage.setItem("theme", theme);
   cal.changeTheme(theme);
   pane?.refresh();
 }
-toggle.addEventListener("click", () => {
-  applyTheme(params.theme === "dark" ? "light" : "dark");
-});
 
 // Controls
 // Own fixed container: Tweakpane's default wrapper has no z-index and sits under the cal's layers

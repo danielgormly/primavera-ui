@@ -111,6 +111,7 @@ export function CalHeaderCol(cal: PrimaveraCal, date: number, xPos: number) {
   dateLabel.className = "date-label";
   const text = getDateUTC(jsDate, true);
   dateLabel.innerText = text;
+  dateLabel.title = text;
   col.appendChild(dateLabel);
   // All day area
   const allDay = document.createElement("div");
