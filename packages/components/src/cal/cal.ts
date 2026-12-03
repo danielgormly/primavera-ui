@@ -34,6 +34,8 @@ const SCROLL_MAX_MS = 400;
 const SCROLL_MS_PER_PX = 1.2;
 
 // Primary Calendar component, mounts to a DOM element
+const OVERLAY_SCROLLBAR_PX = 20; // covers Firefox/Safari overlay scrollbars incl. hover-expanded
+
 export class PrimaveraCal {
   id: string;
   container?: HTMLDivElement;
@@ -50,6 +52,7 @@ export class PrimaveraCal {
   transform: CalendarTransform;
   timeFormat: TimeFormat = "24hr";
   resized = false;
+  scrollbarXHidden = false;
   TIME_FONT_SIZE = 11;
   lastAction: number = performance.now();
   autoscrolling = false;
@@ -314,6 +317,23 @@ export class PrimaveraCal {
     this.resized = true;
     this.act();
   }
+  // Hides the horizontal scrollbar while keeping horizontal scrolling. Per-axis scrollbar CSS isn't
+  // cross-browser, so the scrollable is made taller by the scrollbar's height and the overflow clipped.
+  setScrollbarXHidden(hidden: boolean) {
+    this.scrollbarXHidden = hidden;
+    this.container?.toggleAttribute("data-hide-scrollbar-x", hidden);
+    this.measureScrollbarX();
+  }
+  measureScrollbarX() {
+    if (!this.container || !this.scrollable) return;
+    // Classic scrollbars take layout space and can be measured. Overlay scrollbars (macOS default)
+    // measure 0 but still draw over the bottom edge, so clip a fixed amount and pad the vertical
+    // scroll range by the same so the bottom of the day stays reachable.
+    const measured = this.scrollable.offsetHeight - this.scrollable.clientHeight;
+    const clip = measured > 0 ? measured : OVERLAY_SCROLLBAR_PX;
+    this.container.style.setProperty("--scrollbar-x", `${clip}px`);
+    this.container.style.setProperty("--scrollbar-x-pad", `${clip - measured}px`);
+  }
   get scrollHeight() {
     return this.transform.hourPx * 24;
   }
@@ -336,6 +356,7 @@ export class PrimaveraCal {
       nearestDayX * this.transform.dayPx - this.transform.timeColWidth,
       this.scrollable.scrollTop,
     );
+    if (this.scrollbarXHidden) this.measureScrollbarX(); // size can change with zoom
     this.resized = false;
   };
   // Main draw loop; run inside a request animation frame

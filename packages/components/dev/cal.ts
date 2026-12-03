@@ -34,6 +34,7 @@ db.loadEvents([
 db.ready = true;
 
 const cal = new PrimaveraCal(db);
+cal.setDaysVisible(7);
 cal.mount(document.getElementById("cal")! as HTMLDivElement);
 
 // The cal only picks up its colours once a theme is set; follow the page theme like the docs demo
@@ -44,6 +45,7 @@ const params = {
     | "light"
     | "dark",
   daysVisible: cal.transform.daysVisible,
+  hideScrollbarX: false,
   events: eventCount,
   seed,
 };
@@ -82,6 +84,9 @@ view
 view
   .addBinding(params, "daysVisible", { label: "days", min: 1, max: 31, step: 1 })
   .on("change", ({ value }) => cal.setDaysVisible(value));
+view
+  .addBinding(params, "hideScrollbarX", { label: "hide x scroll" })
+  .on("change", ({ value }) => cal.setScrollbarXHidden(value));
 view.addButton({ title: "This week" }).on("click", () => {
   const start = new Date();
   start.setDate(start.getDate() - ((start.getDay() + 6) % 7)); // Monday

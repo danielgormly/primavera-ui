@@ -11,6 +11,7 @@ export class AllDayEvents {
   expanded = defaultExpandedState;
   renderedExpanded = defaultExpandedState;
   rows = 1;
+  label?: HTMLElement;
   constructor(cal: PrimaveraCal) {
     this.cal = cal;
     const container = document.createElement("div");
@@ -86,12 +87,21 @@ export class AllDayEvents {
     });
     this.container.append(...countDivs);
   }
+  setLabel(label: HTMLElement) {
+    this.label = label;
+    this.syncLabel();
+  }
+  syncLabel() {
+    this.label?.setAttribute("aria-expanded", String(this.expanded));
+  }
   expand() {
     this.expanded = true;
+    this.syncLabel();
     this.cal.act();
   }
   collapse() {
     this.expanded = false;
+    this.syncLabel();
     this.updateRowCount(1);
     this.cal.act();
   }

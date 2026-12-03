@@ -9,6 +9,8 @@ import {
 } from "../time";
 import { AllDayEvents } from "./all-day";
 import { DayLayout, EventLayout } from "./layout";
+import expandIcon from "../icons/expand.svg?raw";
+import collapseIcon from "../icons/collapse.svg?raw";
 
 function EventEl(layout: EventLayout, event: CalendarEvent) {
   const div = document.createElement("div");
@@ -137,13 +139,23 @@ export function appendDayLayout(
 
 export function AllDayLabel(ctrler: AllDayEvents) {
   const allDay = document.createElement("button");
-  allDay.innerText = "All Day";
   allDay.className = "all-day-label";
+  allDay.setAttribute("aria-label", "All day events");
+  const text = document.createElement("span");
+  text.className = "all-day-label-text";
+  text.innerText = "All Day";
+  const expand = document.createElement("span");
+  expand.className = "all-day-label-icon icon-expand";
+  expand.innerHTML = expandIcon;
+  const collapse = document.createElement("span");
+  collapse.className = "all-day-label-icon icon-collapse";
+  collapse.innerHTML = collapseIcon;
+  allDay.append(text, expand, collapse);
   allDay.addEventListener("click", () => {
     if (ctrler.expanded) ctrler.collapse();
     else ctrler.expand();
   });
-  // TODO: React to expansion/collapse
+  ctrler.setLabel(allDay);
   return allDay;
 }
 

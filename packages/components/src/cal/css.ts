@@ -40,6 +40,19 @@ export function createCalStyleTag(instanceId: string) {
       overflow-y: scroll;
       z-index: 2;
     }
+    #${instanceId}[data-hide-scrollbar-x] {
+      overflow: hidden;
+    }
+    #${instanceId}[data-hide-scrollbar-x] .scrollable {
+      height: calc(100% + var(--scrollbar-x, 0px));
+    }
+    #${instanceId}[data-hide-scrollbar-x] .scroll-child::after {
+      content: "";
+      position: absolute;
+      top: 100%;
+      width: 1px;
+      height: var(--scrollbar-x-pad, 0px);
+    }
     #${instanceId} .scroll-child {
       position: absolute;
       top: 0;
@@ -253,6 +266,22 @@ export function createCalStyleTag(instanceId: string) {
       font-family: inherit;
       color: inherit;
       border: none;
+      cursor: pointer;
+    }
+    #${instanceId} .all-day-label-icon {
+      display: none;
+      align-items: center;
+    }
+    #${instanceId} .all-day-label-icon svg {
+      width: 14px;
+      height: 14px;
+    }
+    #${instanceId} .all-day-label:is(:hover, :focus-visible) .all-day-label-text {
+      display: none;
+    }
+    #${instanceId} .all-day-label:is(:hover, :focus-visible):not([aria-expanded="true"]) .icon-expand,
+    #${instanceId} .all-day-label:is(:hover, :focus-visible)[aria-expanded="true"] .icon-collapse {
+      display: flex;
     }
     #${instanceId} .cal-header {
       position: sticky;
