@@ -389,39 +389,40 @@ export function createColoursStyleTag(
 ) {
   const style = document.createElement("style");
   style.id = `${instanceId}-colours`;
-  // Each colour class only sets its base colours; hover/selected derive from --event-bg
+  // Each colour class only sets its base colours; pill/hover derive from --event-bg
   let eventColoursCSS = "";
-  for (let key of Object.keys(lightScheme)) {
-    let scheme = lightScheme[key as keyof EventSchemes];
-    const selected = scheme.selected ? ` --event-selected-bg: ${scheme.selected};` : "";
-    eventColoursCSS += `#${instanceId}.light .col_${key} { --event-bg: ${scheme.bg};${selected} color: ${scheme.text}; }`;
-  }
-  for (let key of Object.keys(darkScheme)) {
-    let scheme = darkScheme[key as keyof EventSchemes];
-    const selected = scheme.selected ? ` --event-selected-bg: ${scheme.selected};` : "";
-    eventColoursCSS += `#${instanceId}.dark .col_${key} { --event-bg: ${scheme.bg};${selected} color: ${scheme.text}; }`;
-  }
+  const schemeCSS = (theme: string, schemes: EventSchemes) => {
+    for (const [key, scheme] of Object.entries(schemes)) {
+      const selected = scheme.selected ? ` --event-selected-bg: ${scheme.selected};` : "";
+      const selectedText = scheme.selectedText ? ` --event-selected-text: ${scheme.selectedText};` : "";
+      eventColoursCSS += `#${instanceId}.${theme} .col_${key} { --event-bg: ${scheme.bg}; --event-text: ${scheme.text};${selected}${selectedText} }`;
+    }
+  };
+  schemeCSS("light", lightScheme);
+  schemeCSS("dark", darkScheme);
   const ev = (theme: string, state = "") =>
     `#${instanceId}.${theme} .event${state}, #${instanceId}.${theme} .all-day-event${state}`;
   eventColoursCSS += `
-    #${instanceId} .event, #${instanceId} .all-day-event { background: var(--event-bg); }
-    /* Accent: full-strength colour for the pill and selected bg. Uses the scheme's
-       selected colour, else derives one from the bg. */
-    ${ev("dark")} {
-      --event-accent: var(--event-selected-bg, oklch(from var(--event-bg) calc(l + 0.15) calc(c * 2 + 0.05) h));
+    #${instanceId} .event, #${instanceId} .all-day-event {
+      background: var(--event-bg);
+      color: var(--event-text);
+      /* Pill: one step darker than the event's own bg */
+      --event-pill: oklch(from var(--event-bg) calc(l - 0.1) calc(c * 1.4) h);
     }
-    ${ev("light")} {
-      /* Pastel bgs have too little chroma to scale; take only the hue, at full colour */
-      --event-accent: var(--event-selected-bg, oklch(from var(--event-bg) 0.8 0.16 h));
-    }
-    /* Hover: 10% towards white (dark) / black (light) */
+    /* Hover: a touch brighter. Light bgs are near white already, so they need a bigger mix to register */
     ${ev("dark", ":hover")} { background: color-mix(in oklab, var(--event-bg), white 10%); }
-    ${ev("light", ":hover")} { background: color-mix(in oklab, var(--event-bg), black 10%); }
-    /* Selected: accent bg, high-contrast text. Declared after :hover at equal
-       specificity, so it wins while hovered too. */
-    ${ev("dark", ".selected")} { background: var(--event-accent); color: white; }
-    ${ev("light", ".selected")} { background: var(--event-accent); color: #1a1a1a; }
-    /* Bar flush along the left edge; takes the text colour when selected so it stays visible on the accent bg */
+    ${ev("light", ":hover")} { background: color-mix(in oklab, var(--event-bg), white 45%); }
+    /* Selected: a heavier tint of the same ink; keeps the ink text unless the scheme overrides it.
+       Declared after :hover at equal specificity, so it wins while hovered too. */
+    ${ev("dark", ".selected")} {
+      background: var(--event-selected-bg, oklch(from var(--event-bg) calc(l + 0.08) calc(c * 1.5) h));
+      color: var(--event-selected-text, var(--event-text));
+    }
+    ${ev("light", ".selected")} {
+      background: var(--event-selected-bg, oklch(from var(--event-bg) calc(l - 0.08) calc(c * 2.5) h));
+      color: var(--event-selected-text, var(--event-text));
+    }
+    /* Bar flush along the left edge */
     #${instanceId} .event::before, #${instanceId} .all-day-event::before {
       content: "";
       position: absolute;
@@ -429,10 +430,11 @@ export function createColoursStyleTag(
       top: 0;
       bottom: 0;
       width: 3px; /* flush; the event's rounded overflow clips its corners */
-      background: var(--event-accent);
+      background: var(--event-pill);
     }
+    /* Selected: the pill dissolves into the heavier selected bg */
     #${instanceId} .event.selected::before, #${instanceId} .all-day-event.selected::before {
-      background: currentColor;
+      background: transparent;
     }
   `;
   style.textContent = eventColoursCSS;

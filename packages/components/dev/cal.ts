@@ -2,6 +2,7 @@ import { Pane } from "tweakpane";
 import * as EssentialsPlugin from "@tweakpane/plugin-essentials";
 import { PrimaveraCal, EventDB } from "../src/cal";
 import type { CalendarEventConstructorProps } from "../src/cal";
+import { eventColours } from "../src/cal/colours";
 
 // Generated event count and seed live in the URL so a reload reproduces the same data
 const url = new URL(location.href);
@@ -105,7 +106,7 @@ data.addButton({ title: "New seed" }).on("click", () => {
 // Random events spread over ±6 weeks from today; ~15% all-day
 function generateEvents(count: number, seed: number): CalendarEventConstructorProps[] {
   const rand = mulberry32(seed);
-  const colors = ["blue", "yellow"];
+  const colors = eventColours;
   const titles = ["Sync", "Review", "Lunch", "Planning", "1:1", "Focus", "Retro", "Call", "Demo"];
   const events: CalendarEventConstructorProps[] = [];
   for (let i = 0; i < count; i++) {
