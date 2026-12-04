@@ -1,6 +1,21 @@
 export { PrimaveraCal } from "./cal";
 export {
-  type CalendarEvent,
+  CalendarEvent,
   type CalendarEventConstructorProps,
+  type CalendarEventPatch,
 } from "./model";
-export { EventDB } from "./state";
+export { EventDB, type EventDBChange, type EventDBListener } from "./state";
+export {
+  EVENT_CREATE_INTENT,
+  EVENT_CHANGE_INTENT,
+  EVENT_DELETE_INTENT,
+  type EventRef,
+  type EventCreateIntentDetail,
+  type EventChangeIntentDetail,
+  type EventDeleteIntentDetail,
+  type CalIntentEventMap,
+} from "./events/intents";
+export {
+  SELECTION_CHANGE_EVENT,
+  type SelectionChangeDetail,
+} from "./events/selection";

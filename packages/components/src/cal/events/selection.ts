@@ -43,6 +43,14 @@ export class EventSelection {
   clear() {
     this.set([]);
   }
+  // Drops ids (e.g. events deleted from the db); no-op if none are selected
+  remove(ids: Iterable<string>) {
+    let removed = false;
+    for (const id of ids) {
+      if (this.ids.delete(id)) removed = true;
+    }
+    if (removed) this.emit();
+  }
   // Elements rendered later pick up selection on creation; this covers those already in the DOM
   syncDom(id: string) {
     const selected = this.ids.has(id);

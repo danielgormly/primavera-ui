@@ -1,6 +1,6 @@
 import { Pane } from "tweakpane";
 import * as EssentialsPlugin from "@tweakpane/plugin-essentials";
-import { PrimaveraCal, EventDB } from "../src/cal";
+import { PrimaveraCal, EventDB, EVENT_DELETE_INTENT } from "../src/cal";
 import type { CalendarEventConstructorProps } from "../src/cal";
 import { eventColours } from "../src/cal/colours";
 
@@ -17,7 +17,7 @@ const db = new EventDB();
 const today = new Date();
 today.setHours(0, 0, 0, 0);
 
-db.loadEvents([
+db.upsert([
   {
     id: "1",
     title: "Standup",
@@ -41,6 +41,12 @@ db.ready = true;
 const cal = new PrimaveraCal(db);
 cal.setDaysVisible(7);
 cal.mount(document.getElementById("cal")! as HTMLDivElement);
+
+// Stands in for the app's store: intents are applied and flow back into the db
+cal.container!.addEventListener(EVENT_DELETE_INTENT, (e) => {
+  db.delete(e.detail.events.map((ref) => ref.id));
+});
+(window as any).db = db; // poke at live updates from the console
 
 // The cal only picks up its colours once a theme is set; follow the page theme like the docs demo
 const root = document.documentElement;
@@ -113,6 +119,30 @@ data.addButton({ title: "New seed" }).on("click", () => {
   params.seed = Math.floor(Math.random() * 999) + 1;
   pane.refresh();
 });
+
+const live = pane.addFolder({ title: "Live updates" });
+live.addButton({ title: "Selected +1h" }).on("click", () => {
+  db.batch(() => {
+    for (const id of cal.selection.ids) {
+      const e = db.get(id);
+      if (e) db.update(id, { start: new Date(e.start.valueOf() + 3600_000), end: new Date(e.end.valueOf() + 3600_000) });
+    }
+  });
+});
+live.addButton({ title: "Selected +1 day" }).on("click", () => {
+  db.batch(() => {
+    for (const id of cal.selection.ids) {
+      const e = db.get(id);
+      if (e) db.update(id, { start: new Date(e.start.valueOf() + 86400_000), end: new Date(e.end.valueOf() + 86400_000) });
+    }
+  });
+});
+live.addButton({ title: "Add event now" }).on("click", () => {
+  const start = new Date();
+  start.setMinutes(Math.floor(start.getMinutes() / 15) * 15, 0, 0);
+  db.upsert({ id: crypto.randomUUID(), title: "New", start, end: new Date(start.valueOf() + 3600_000), allDay: false, color: pick("green") });
+});
+live.addButton({ title: "Delete selected" }).on("click", () => db.delete([...cal.selection.ids]));
 
 // Random events spread over ±6 weeks from today; ~15% all-day
 function generateEvents(count: number, seed: number): CalendarEventConstructorProps[] {

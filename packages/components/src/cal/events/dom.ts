@@ -127,7 +127,8 @@ export function CalHeaderCol(cal: PrimaveraCal, date: number, xPos: number) {
   return col;
 }
 
-export function appendDayLayout(
+// Replaces a day's rendered events
+export function renderDayLayout(
   container: HTMLElement,
   layout: DayLayout,
   data: Map<string, CalendarEvent>,
@@ -143,7 +144,7 @@ export function appendDayLayout(
       console.warn(`Event ${eventLayout.id} not found in data cache`);
     }
   });
-  container.append(...events);
+  container.replaceChildren(...events);
 }
 
 export function AllDayLabel(ctrler: AllDayEvents) {

@@ -1,5 +1,8 @@
 export interface CalendarEventConstructorProps {
   id?: string;
+  // Which calendar/backend the event belongs to (e.g. a Loro doc, a Google calendar).
+  // Ids must still be unique across the whole EventDB; adapters should namespace them.
+  source?: string;
   title?: string;
   start?: Date;
   end?: Date;
@@ -16,8 +19,14 @@ export interface EventSignalProps {
 
 let idx = 0; // TODO: better id func
 
+// Fields that can be patched via EventDB.update
+export type CalendarEventPatch = Partial<
+  Omit<CalendarEventConstructorProps, "id">
+>;
+
 export class CalendarEvent {
   id: string;
+  source?: string;
   title: string;
   start: Date;
   end: Date;
@@ -25,6 +34,7 @@ export class CalendarEvent {
   color: string;
   constructor(props: CalendarEventConstructorProps) {
     this.id = props.id || (idx++).toString(); // TODO: better id func
+    this.source = props.source;
     this.title = props.title || "";
     this.start = props.start || new Date();
     this.color = props.color;
@@ -40,6 +50,7 @@ export class CalendarEvent {
     return {
       ...(this.serialise && this.serialise()),
       id: this.id,
+      source: this.source,
       title: this.title,
       start: this.start,
       end: this.end,

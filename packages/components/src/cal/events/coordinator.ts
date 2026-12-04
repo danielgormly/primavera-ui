@@ -1,9 +1,10 @@
 import { PrimaveraCal } from "../cal";
 import { CalendarEvent } from "../model";
+import { EventDBChange } from "../state";
 import { addDays, localZeroDate } from "../time";
 import { DayLayout } from "./layout";
 import { CacheEntry } from "../utils/cache";
-import { appendDayLayout, CalHeaderCol, DayEl } from "./dom";
+import { renderDayLayout, CalHeaderCol, DayEl } from "./dom";
 import WorkerInstance from "./worker-instance.ts?worker&inline";
 
 function optimalWorkerCount() {
@@ -47,10 +48,17 @@ export class UIWorker {
   }
 }
 
-interface UIEvent {
-  type: "data" | "layout";
-  utcDay: number;
-}
+type UIEvent =
+  | {
+      // A single day's data or layout (e.g. time height) changed
+      type: "data" | "layout";
+      utcDay: number;
+    }
+  | {
+      // EventDB change: anything cached intersecting these [start, end) ms spans is stale
+      type: "ranges";
+      ranges: [number, number][];
+    };
 
 interface Workload {
   type: string;
@@ -59,18 +67,21 @@ interface Workload {
 interface DayWorkload extends Workload {
   type: "day";
   date: Date;
+  version: number;
   events: any;
   transform: any;
 }
 
 interface AllDaySmlWorkload extends Workload {
   type: "all-day-sml";
+  version: number;
   dates: Date[];
   cache: Map<number, Set<CalendarEvent>>;
 }
 
 interface AllDayLrgWorkload extends Workload {
   type: "all-day-lrg";
+  version: number;
   events: CalendarEvent[];
 }
 
@@ -85,10 +96,16 @@ export class EventRenderCoordinator {
   queueRunning = false;
   allDayCache = new CacheEntry<Map<number, Set<CalendarEvent>>>(new Map());
   dataCache = new Map<number, CacheEntry<Map<string, CalendarEvent>>>();
-  layoutCache = new Map<number, CacheEntry<DayLayout>>();
+  // Each day's data is versioned: a layout is only rendered alongside the data it was
+  // computed from, and late worker replies for superseded data are dropped
+  dayVersion = new Map<number, number>();
+  layoutCache = new Map<number, { version: number; layout: DayLayout }>();
   domCache = new Map<number, CacheEntry<HTMLDivElement>>(); // has the thing rendered or nah, also TODO: we need to clean up anything outside current vals!
-  renderedCache = new Map<number, CacheEntry<boolean>>();
+  renderedCache = new Map<number, number>(); // day -> version rendered into its DOM
   lastView?: string;
+  allDayDirty = false; // all-day data changed since the all-day row was last laid out
+  allDayVersion = 0; // last all-day workload sent
+  allDayRendered = 0; // last all-day reply rendered (replies may arrive out of order)
   // TODO: Keep track of cache data (layout, event) freshness per worker to avoid passing back and forth same cache (could go in CacheEntry)
   constructor(cal: PrimaveraCal) {
     this.cal = cal;
@@ -102,6 +119,27 @@ export class EventRenderCoordinator {
   }
   addEvent(event: UIEvent) {
     this.events.push(event);
+    this.cal.act();
+  }
+  dataChanged(change: EventDBChange) {
+    if (change.ranges.length) {
+      this.addEvent({ type: "ranges", ranges: change.ranges });
+    }
+  }
+  // Marks cached days (on or off screen) intersecting any of the spans stale
+  invalidateRanges(ranges: [number, number][]) {
+    for (const [day, entry] of this.dataCache) {
+      if (!entry.fresh) continue;
+      const dayStart = localZeroDate(new Date(day));
+      const start = dayStart.valueOf();
+      const end = addDays(dayStart, 1).valueOf(); // DST days are 23/25h
+      for (const range of ranges) {
+        if (range[0] < end && range[1] > start) {
+          entry.markStale();
+          break;
+        }
+      }
+    }
   }
   resize() {
     for (let entry of this.domCache.entries()) {
@@ -122,14 +160,13 @@ export class EventRenderCoordinator {
       const event = this.events.shift() as UIEvent;
       switch (event.type) {
         case "data":
-          this.dataCache.get(event.utcDay)?.markStale();
-          this.layoutCache.get(event.utcDay)?.markStale();
-          this.domCache.get(event.utcDay)?.markStale();
-          break;
         case "layout":
-          // mostly viewport changes (due to changing time height for example)
-          this.layoutCache.get(event.utcDay)?.markStale();
-          this.domCache.get(event.utcDay)?.markStale();
+          // Layout needs the day's events, so both re-run the data step; the old
+          // DOM stays up until the new layout arrives
+          this.dataCache.get(event.utcDay)?.markStale();
+          break;
+        case "ranges":
+          this.invalidateRanges(event.ranges);
           break;
         default:
       }
@@ -160,6 +197,9 @@ export class EventRenderCoordinator {
         events.forEach((event) => {
           eventIdMap.set(event.id, event);
         });
+        // Rebuilt from scratch so moved/deleted all-day events don't linger
+        this.allDayCache.data.delete(dateVal);
+        this.allDayDirty = true;
         const shortTermEvents = events.filter((event) => {
           // Duration alone misses all-day events on 23h DST days
           if (
@@ -177,49 +217,32 @@ export class EventRenderCoordinator {
           return true;
         });
         this.dataCache.set(dateVal, new CacheEntry(eventIdMap));
-        // TODO: Separate function & compress further
-        const transfer = [];
-        eventIdMap.forEach((event) => {
-          transfer.push({
-            id: event.id,
-            start: event.start,
-            end: event.end,
-          });
-        });
-        if (shortTermEvents) {
-          const work: DayWorkload = {
-            type: "day",
-            date,
-            events: shortTermEvents.map((e) => e.transfer()),
-            transform: [
-              this.cal.transform.dayPx,
-              this.cal.transform.hourPx,
-            ],
-          };
-          this.assignWork(work);
-          continue;
-        }
+        const version = (this.dayVersion.get(dateVal) ?? 0) + 1;
+        this.dayVersion.set(dateVal, version);
+        const work: DayWorkload = {
+          type: "day",
+          date,
+          version,
+          events: shortTermEvents.map((e) => e.transfer()),
+          transform: [this.cal.transform.dayPx, this.cal.transform.hourPx],
+        };
+        this.assignWork(work);
+        continue;
       }
+      const version = this.dayVersion.get(dateVal);
       const layout = this.layoutCache.get(dateVal);
-      // TODO: if no layout?
-      const idData = this.dataCache.get(dateVal);
+      // Waiting on the worker for the current data's layout
+      if (!layout || layout.version !== version) continue;
+      if (this.renderedCache.get(dateVal) === version) continue;
       const domData = this.domCache.get(dateVal);
-      const rendered = this.renderedCache.get(dateVal);
-      if (
-        (!rendered || !rendered.data) &&
-        domData &&
-        layout &&
-        layout.data &&
-        idData
-      ) {
-        appendDayLayout(
-          domData.data.getElementsByClassName("day-events")[0] as HTMLElement, // TODO: eh enumeration/text match look up...
-          layout.data,
-          idData.data,
-          this.cal.selection,
-        );
-        this.renderedCache.set(dateVal, new CacheEntry(true));
-      }
+      if (!domData) continue;
+      renderDayLayout(
+        domData.data.getElementsByClassName("day-events")[0] as HTMLElement, // TODO: eh enumeration/text match look up...
+        layout.layout,
+        data.data,
+        this.cal.selection,
+      );
+      this.renderedCache.set(dateVal, version);
     }
     const minDate = this.cal.transform.dates[0].valueOf();
     const maxDate =
@@ -259,13 +282,17 @@ export class EventRenderCoordinator {
     // All day events, rendered when view changes
     const view = `${this.cal.transform.dates[0]}_${this.cal.transform.dates.length}`;
     if (
-      (this.cal.allDayEvents && this.lastView !== view) ||
+      (this.cal.allDayEvents &&
+        (this.lastView !== view || this.allDayDirty)) ||
       this.cal.allDayEvents?.expanded !==
         this.cal.allDayEvents?.renderedExpanded
     ) {
+      this.allDayDirty = false;
+      const version = ++this.allDayVersion;
       if (!this.cal.allDayEvents?.expanded) {
         const work: AllDaySmlWorkload = {
           type: "all-day-sml",
+          version,
           dates: this.cal.transform.dates, // TODO: Just serialise first + length
           cache: this.allDayCache.data,
         };
@@ -284,6 +311,7 @@ export class EventRenderCoordinator {
         }
         const work: AllDayLrgWorkload = {
           type: "all-day-lrg",
+          version,
           events: Array.from(eventIdMap2.values()),
         };
         this.assignWork(work);
@@ -296,9 +324,19 @@ export class EventRenderCoordinator {
     const type = message.data.type;
     if (type === "day") {
       const data = message.data;
-      if (data.layout) {
-        this.layoutCache.set(data.date.valueOf(), new CacheEntry(data.layout));
+      const day = data.date.valueOf();
+      // Drop replies for data that has since changed
+      if (data.layout && data.version === this.dayVersion.get(day)) {
+        this.layoutCache.set(day, { version: data.version, layout: data.layout });
       }
+    }
+    if (type === "all-day-sml" || type === "all-day-lrg") {
+      // Any newer reply is fine to show (each carries its own data), but never an older one
+      if (message.data.version <= this.allDayRendered) {
+        this.startWorkQueue();
+        return;
+      }
+      this.allDayRendered = message.data.version;
     }
     if (type === "all-day-sml") {
       this.cal.allDayEvents?.renderContracted(

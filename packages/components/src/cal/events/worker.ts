@@ -31,6 +31,7 @@ export class EventUIWorker {
       self.postMessage({
         type: "day",
         date,
+        version: message.data.version,
         layout,
       });
     }
@@ -39,6 +40,7 @@ export class EventUIWorker {
       const layout = calcAllDayContracted(cache, dates);
       self.postMessage({
         type: "all-day-sml",
+        version: message.data.version,
         ...layout,
       });
     }
@@ -47,6 +49,7 @@ export class EventUIWorker {
       const layout = calcExpandedAllDayLayout(events);
       self.postMessage({
         type: "all-day-lrg",
+        version: message.data.version,
         layout,
       });
     }

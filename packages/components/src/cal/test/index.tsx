@@ -69,8 +69,8 @@ const events24hrs = dummyEvents(
 );
 
 const db = new EventDB();
-db.loadEvents(events);
-db.loadEvents(events24hrs);
+db.upsert(events);
+db.upsert(events24hrs);
 db.ready = true;
 const cal = new PrimaveraCal(db);
 cal.setDaysVisible(7);

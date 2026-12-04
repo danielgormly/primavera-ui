@@ -28,7 +28,7 @@ import { Code } from "astro-expressive-code/components";
   <Code code={`import { PrimaveraCal, EventDB } from "@primavera-ui/components/cal";
 
 const db = new EventDB();
-db.loadEvents([
+db.upsert([
   {
     id: "1",
     title: "Team standup",
@@ -156,8 +156,8 @@ cal.mount(document.getElementById("cal-demo"));`} lang="js" />
     container.innerHTML = "";
     nextId = 0;
     const db = new EventDB();
-    db.loadEvents(generateTimedEvents(timedCount, 365 * 2));
-    db.loadEvents(generateAllDayEvents(allDayCount, 365 * 2));
+    db.upsert(generateTimedEvents(timedCount, 365 * 2));
+    db.upsert(generateAllDayEvents(allDayCount, 365 * 2));
     db.ready = true;
     cal = new PrimaveraCal(db);
     cal.mount(container);

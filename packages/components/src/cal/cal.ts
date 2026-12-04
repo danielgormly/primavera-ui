@@ -20,6 +20,11 @@ import {
 } from "./events/dom";
 import { AllDayEvents } from "./events/all-day";
 import { EventSelection } from "./events/selection";
+import {
+  dispatchIntent,
+  EVENT_DELETE_INTENT,
+  eventRefs,
+} from "./events/intents";
 
 type TimeFormat = "24hr" | "12hr";
 
@@ -71,6 +76,7 @@ export class PrimaveraCal {
   stats?: { begin: () => void; end: () => void };
   // Interactions
   dragSelect = false;
+  unsubscribeDB: () => void;
   constructor(db: EventDB) {
     this.id = `primavera-cal-${globalIndex}`;
     globalIndex++;
@@ -78,6 +84,10 @@ export class PrimaveraCal {
     createColoursStyleTag(this.id, lightEventSchemes, darkEventSchemes);
     this.transform = new CalendarTransform(this);
     this.db = db;
+    this.unsubscribeDB = db.subscribe((change) => {
+      this.coordinator.dataChanged(change);
+      if (change.deleted.length) this.selection.remove(change.deleted);
+    });
   }
   mount = (container: HTMLDivElement) => {
     this.container = container;
@@ -262,6 +272,15 @@ export class PrimaveraCal {
       this.selection.clear();
       return;
     }
+    if (
+      (event.key === "Delete" || event.key === "Backspace") &&
+      this.selection.ids.size
+    ) {
+      event.preventDefault();
+      const events = eventRefs(this, this.selection.ids);
+      if (events.length) dispatchIntent(this, EVENT_DELETE_INTENT, { events });
+      return;
+    }
     if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
     if (event.shiftKey || event.altKey || event.ctrlKey || event.metaKey) return;
     if (!this.scrollable) return;
@@ -408,5 +427,7 @@ export class PrimaveraCal {
       this.stats?.end();
     });
   }
-  cleanUp() {}
+  cleanUp() {
+    this.unsubscribeDB();
+  }
 }
