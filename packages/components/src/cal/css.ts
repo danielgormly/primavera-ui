@@ -16,6 +16,9 @@ export function createCalStyleTag(instanceId: string) {
       height: 100%;
       box-sizing: border-box;
       font-size: 11px;
+      /* Nothing in the calendar is selectable text; drags and clicks shouldn't highlight it */
+      user-select: none;
+      -webkit-user-select: none;
     }
     #${instanceId}.light {
       color: #5c5c5c;
@@ -80,8 +83,6 @@ export function createCalStyleTag(instanceId: string) {
     #${instanceId} .event {
       box-sizing: border-box;
       position: absolute;
-      user-select: none;
-      -webkit-user-select: none;
       cursor: default;
       border-radius: 4px;
       transition: background 0.05s;
@@ -130,8 +131,6 @@ export function createCalStyleTag(instanceId: string) {
     #${instanceId} .date-label {
       display: block;
       text-align: center;
-      user-select: none;
-      -webkit-user-select: none;
       cursor: default;
       height: 24px;
       line-height: 24px;
@@ -157,8 +156,6 @@ export function createCalStyleTag(instanceId: string) {
       height: 1221px; /* TODO: make dynamic */
       text-align: center;
       box-sizing: border-box; /* keeps the right border inside the 50px, where a day's own line would sit */
-      user-select: none;
-      -webkit-user-select: none;
       cursor: default;
     }
     #${instanceId} .time-grid-label {
@@ -185,8 +182,6 @@ export function createCalStyleTag(instanceId: string) {
       position: absolute;
       height: 1px;
       width: 100%;
-      user-select: none;
-      -webkit-user-select: none;
       pointer-events: none;
     }
     #${instanceId}.light .time-grid-lines {
@@ -321,8 +316,6 @@ export function createCalStyleTag(instanceId: string) {
       align-items: center;
       padding-left: calc(0.25em + 3px); /* clears the pill */
       box-sizing: border-box;
-      user-select: none;
-      -webkit-user-select: none;
       cursor: default;
       white-space: pre;
       overflow-x: hidden;
@@ -339,8 +332,6 @@ export function createCalStyleTag(instanceId: string) {
       white-space: nowrap;
       overflow: hidden;
       text-overflow: ellipsis;
-      user-select: none;
-      -webkit-user-select: none;
       cursor: pointer;
     }
     #${instanceId} .now-container {
