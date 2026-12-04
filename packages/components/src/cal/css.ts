@@ -257,6 +257,7 @@ export function createCalStyleTag(instanceId: string) {
     #${instanceId} .event-title {
       word-break: break-word;
       hyphens: auto;
+      font-weight: 500;
     }
     #${instanceId} .tz-button {
       width: 100%;
