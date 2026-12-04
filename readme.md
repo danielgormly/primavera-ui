@@ -3,16 +3,19 @@
 Primavera is an experimental UI library using a combination of markdown spec, llm coding & handwriting.
 
 ### NPM
+Each component is its own package:
 ```bash
-npm install @primavera-ui/components
+npm install @primavera-ui/cal   # week calendar
+npm install @primavera-ui/dnd   # drag-and-drop list (+ @primavera-ui/dnd/solid)
+npm install @primavera-ui/otp   # one-time-password input
 ```
 
 
 ### Component sizes
 <pre>
-dist/otp.js    9.70 kB │ gzip:  2.76 kB
-dist/dnd.js   49.16 kB │ gzip: 11.94 kB
-dist/cal.js   75.30 kB │ gzip: 19.85 kB
+@primavera-ui/otp    9.69 kB │ gzip:  2.76 kB
+@primavera-ui/dnd   49.14 kB │ gzip: 11.93 kB
+@primavera-ui/cal   75.28 kB │ gzip: 19.85 kB
 </pre>
 
 ### Features:

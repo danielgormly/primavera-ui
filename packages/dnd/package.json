@@ -1,0 +1,43 @@
+{
+  "name": "@primavera-ui/dnd",
+  "version": "0.0.3",
+  "description": "Virtualised drag-and-drop list with multi-selection, as a web component or SolidJS component",
+  "license": "MIT",
+  "author": "Daniel Gormly",
+  "homepage": "https://danielgormly.github.io/primavera-ui/dnd",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/danielgormly/primavera-ui.git",
+    "directory": "packages/dnd"
+  },
+  "type": "module",
+  "files": ["dist"],
+  "sideEffects": false,
+  "exports": {
+    ".": { "types": "./dist/index.d.ts", "import": "./dist/index.js" },
+    "./solid": { "types": "./dist/solid/index.d.ts", "import": "./dist/solid.js" }
+  },
+  "scripts": {
+    "dev": "bun --bun x vite",
+    "build": "bun --bun x vite build && bun --bun x tsc --emitDeclarationOnly",
+    "start": "bun run dev",
+    "watch": "bun --bun x vite build --watch",
+    "preview": "bun --bun x vite preview",
+    "prepublishOnly": "bun run build"
+  },
+  "peerDependencies": {
+    "solid-js": "^2.0.0",
+    "@solidjs/web": "^2.0.0"
+  },
+  "peerDependenciesMeta": {
+    "solid-js": { "optional": true },
+    "@solidjs/web": { "optional": true }
+  },
+  "devDependencies": {
+    "@solidjs/vite-plugin": "^3.0.1",
+    "@solidjs/web": "^2.0.4",
+    "solid-js": "^2.0.4",
+    "typescript": "^7.0.2",
+    "vite": "^8.4.1"
+  }
+}

@@ -3,7 +3,10 @@
   "private": true,
   "scripts": {
     "astro": "cd docs && bun run dev",
-    "dev": "cd packages/components && bun run dev"
+    "build": "bun run --filter './packages/*' build",
+    "dev:cal": "cd packages/cal && bun run dev",
+    "dev:dnd": "cd packages/dnd && bun run dev",
+    "dev:otp": "cd packages/otp && bun run dev"
   },
   "workspaces": [
     "packages/*",

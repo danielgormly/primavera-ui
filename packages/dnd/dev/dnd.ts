@@ -1,4 +1,4 @@
-import { register, DndSource } from "../src/dnd";
+import { register, DndSource } from "../src";
 register();
 
 type Item = { key: string; label: string };

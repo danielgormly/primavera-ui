@@ -1,0 +1,37 @@
+{
+  "name": "@primavera-ui/cal",
+  "version": "0.0.3",
+  "description": "DOM-backed vanilla JS week calendar with virtualised events",
+  "license": "MIT",
+  "author": "Daniel Gormly",
+  "homepage": "https://danielgormly.github.io/primavera-ui/cal",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/danielgormly/primavera-ui.git",
+    "directory": "packages/cal"
+  },
+  "type": "module",
+  "files": ["dist"],
+  "sideEffects": false,
+  "exports": {
+    ".": { "types": "./dist/index.d.ts", "import": "./dist/index.js" }
+  },
+  "scripts": {
+    "dev": "bun --bun x vite",
+    "build": "bun --bun x vite build && bun --bun x tsc --emitDeclarationOnly",
+    "start": "bun run dev",
+    "watch": "bun --bun x vite build --watch",
+    "preview": "bun --bun x vite preview",
+    "prepublishOnly": "bun run build"
+  },
+  "dependencies": {
+    "@flatten-js/interval-tree": "^2.0.3"
+  },
+  "devDependencies": {
+    "@tweakpane/core": "^2",
+    "@tweakpane/plugin-essentials": "^0.2.1",
+    "tweakpane": "^4.0.5",
+    "typescript": "^7.0.2",
+    "vite": "^8.4.1"
+  }
+}

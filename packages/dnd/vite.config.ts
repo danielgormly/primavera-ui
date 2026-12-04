@@ -11,15 +11,12 @@ export default defineConfig({
     lib: {
       entry: {
         index: resolve(import.meta.dirname, "src/index.ts"),
-        otp: resolve(import.meta.dirname, "src/otp/index.ts"),
-        dnd: resolve(import.meta.dirname, "src/dnd/index.ts"),
-        "dnd-solid": resolve(import.meta.dirname, "src/dnd/solid/index.ts"),
-        cal: resolve(import.meta.dirname, "src/cal/index.ts"),
+        solid: resolve(import.meta.dirname, "src/solid/index.ts"),
       },
       formats: ["es"],
     },
     rollupOptions: {
-      external: ["@flatten-js/interval-tree", "solid-js", "@solidjs/web"],
+      external: ["solid-js", "@solidjs/web"],
     },
   },
 });

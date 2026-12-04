@@ -14,6 +14,5 @@
     "jsx": "preserve",
     "jsxImportSource": "@solidjs/web"
   },
-  "include": ["src"],
-  "exclude": ["src/cal/time.spec.ts"]
+  "include": ["src"]
 }

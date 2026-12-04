@@ -7,13 +7,13 @@ import {
   EVENT_CREATE_INTENT,
   EVENT_DELETE_INTENT,
   DRAFT_CHANGE_EVENT,
-} from "../src/cal";
+} from "../src";
 import type {
   CalendarEventConstructorProps,
   DraftChangeDetail,
   EventCreateIntentDetail,
-} from "../src/cal";
-import { eventColours } from "../src/cal/colours";
+} from "../src";
+import { eventColours } from "../src/colours";
 
 // Generated event count and seed live in the URL so a reload reproduces the same data
 const url = new URL(location.href);

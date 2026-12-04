@@ -40,7 +40,7 @@ import { Code } from "astro-expressive-code/components";
   </table>
 
   <h2>Usage</h2>
-  <Code code={`import { register, DndSource } from "@primavera-ui/components/dnd";
+  <Code code={`import { register, DndSource } from "@primavera-ui/dnd";
 register();
 
 const items = [
@@ -174,7 +174,7 @@ el.setRenderer(renderer);`} lang="js" />
 </style>
 
 <script>
-  import { register, DndSource } from "@primavera-ui/components/dnd";
+  import { register, DndSource } from "@primavera-ui/dnd";
   register();
 
   type Item = { key: string; label: string };

@@ -1,6 +1,6 @@
 import { createSignal } from "solid-js";
 import { render } from "@solidjs/web";
-import { Dnd } from "../src/dnd/solid";
+import { Dnd } from "../src/solid";
 
 type Item = { id: string; label: string };
 

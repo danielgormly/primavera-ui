@@ -1,0 +1,31 @@
+{
+  "name": "@primavera-ui/otp",
+  "version": "0.0.3",
+  "description": "One-time-password input web component",
+  "license": "MIT",
+  "author": "Daniel Gormly",
+  "homepage": "https://danielgormly.github.io/primavera-ui/otp",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/danielgormly/primavera-ui.git",
+    "directory": "packages/otp"
+  },
+  "type": "module",
+  "files": ["dist"],
+  "sideEffects": false,
+  "exports": {
+    ".": { "types": "./dist/index.d.ts", "import": "./dist/index.js" }
+  },
+  "scripts": {
+    "dev": "bun --bun x vite",
+    "build": "bun --bun x vite build && bun --bun x tsc --emitDeclarationOnly",
+    "start": "bun run dev",
+    "watch": "bun --bun x vite build --watch",
+    "preview": "bun --bun x vite preview",
+    "prepublishOnly": "bun run build"
+  },
+  "devDependencies": {
+    "typescript": "^7.0.2",
+    "vite": "^8.4.1"
+  }
+}

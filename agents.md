@@ -8,24 +8,19 @@ Spec-first, framework-agnostic web component library. Zero runtime dependencies.
 
 ## Repo Structure
 
+Each component is a separately published npm package.
+
 ```
 primavera-ui/
 ├── packages/
-│   └── components/          # @primavera-ui/components — the core library
-│       ├── src/
-│       │   ├── index.ts     # Main entry (currently empty)
-│       │   ├── otp/         # OTP input component
-│       │   └── dnd/         # Drag-and-drop component
-│       ├── vite.config.ts   # Vite lib build (3 entry points: index, otp, dnd)
-│       ├── tsconfig.json    # ES2022, ESNext modules, strict
-│       └── package.json
-├── docs/                    # Astro 5 documentation site (GitHub Pages)
-│   ├── src/
-│   │   ├── layouts/Layout.astro
-│   │   └── pages/           # index.astro, otp.astro
-│   ├── astro.config.mjs     # base: /primavera-ui
-│   └── package.json
-├── .github/workflows/deploy.yml  # CI: build components → build docs → deploy
+│   ├── cal/                 # @primavera-ui/cal — week calendar (class API, not a custom element)
+│   ├── dnd/                 # @primavera-ui/dnd — drag-and-drop list (+ ./solid entry)
+│   └── otp/                 # @primavera-ui/otp — OTP input
+│       (each has src/, dev/ playground, vite.config.ts, tsconfig.json, package.json, README.md, LICENSE)
+├── docs/                    # Astro documentation site (GitHub Pages), depends on all packages via workspace:*
+│   ├── src/pages/           # index, cal, dnd, otp
+│   └── astro.config.mjs     # base: /primavera-ui
+├── .github/workflows/deploy.yml  # CI: build packages → build docs → deploy
 ├── package.json             # Workspace root
 └── readme.md
 ```
@@ -33,31 +28,28 @@ primavera-ui/
 ## Commands
 
 ```bash
-# Install
 bun install
-
-# Components
-cd packages/components
-bun run dev        # Vite dev server
-bun run build      # Build JS + emit .d.ts
-
-# Docs
-cd docs
-bun run dev        # Astro dev server
-bun run build      # Build static site
+bun run build                 # build every package (root)
+bun run dev:cal               # Vite playground for a package (also dev:dnd, dev:otp)
+cd packages/<pkg> && bun run build   # build one package: JS + .d.ts into dist/
+cd packages/cal && bun test   # cal time tests
+cd docs && bun run dev        # Astro dev server
 ```
+
+Publishing: `cd packages/<pkg> && npm publish --access public` (`prepublishOnly` runs the build). Versions are per package.
 
 ## Build & Exports
 
-Vite library mode with **3 entry points**, ESM only:
+Vite library mode, ESM only:
 
-| Export path | Entry file | Registers |
+| Package / export | Entry file | Provides |
 |---|---|---|
-| `@primavera-ui/components` | `src/index.ts` | — |
-| `@primavera-ui/components/otp` | `src/otp/index.ts` | `<primavera-otp>`, `<primavera-otp-input>` |
-| `@primavera-ui/components/dnd` | `src/dnd/index.ts` | `<primavera-dnd>` |
+| `@primavera-ui/cal` | `packages/cal/src/index.ts` | `PrimaveraCal`, `EventDB`, intent/event types |
+| `@primavera-ui/dnd` | `packages/dnd/src/index.ts` | `register()` → `<primavera-dnd>`, `DndSource` |
+| `@primavera-ui/dnd/solid` | `packages/dnd/src/solid/index.ts` | `<Dnd>` SolidJS component |
+| `@primavera-ui/otp` | `packages/otp/src/index.ts` | `register()` → `<primavera-otp>`, `<primavera-otp-input>` |
 
-Each export has a `register()` function that defines the custom elements.
+Custom-element packages expose a `register()` function that defines the elements; nothing registers on import (`sideEffects: false`).
 
 ## Component Architecture Patterns
 
@@ -68,7 +60,7 @@ Each export has a `register()` function that defines the custom elements.
 - **ARIA attributes** and keyboard navigation throughout
 - **`connectedCallback`** for init; `observedAttributes` + `attributeChangedCallback` for reactive props
 
-## OTP Component (`src/otp/`)
+## OTP Component (`packages/otp/src/`)
 
 A one-time-password input with configurable length and validation.
 
@@ -81,7 +73,7 @@ A one-time-password input with configurable length and validation.
 | `otp-keyboard.ts` | Keyboard event mapping |
 | `spec.md` | Component specification |
 
-## DnD Component (`src/dnd/`)
+## DnD Component (`packages/dnd/src/`)
 
 Virtualized drag-and-drop list with multi-selection. Modular subsystem architecture.
 

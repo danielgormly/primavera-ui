@@ -9,7 +9,9 @@
     "preview": "bun --bun x astro preview"
   },
   "dependencies": {
-    "@primavera-ui/components": "workspace:*",
+    "@primavera-ui/cal": "workspace:*",
+    "@primavera-ui/dnd": "workspace:*",
+    "@primavera-ui/otp": "workspace:*",
     "astro": "7.4.14"
   },
   "devDependencies": {

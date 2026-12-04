@@ -30,7 +30,7 @@ jobs:
         run: bun install
 
       - name: Build components
-        run: bun run --cwd packages/components build
+        run: bun run build
 
       - name: Build docs
         run: bun run --cwd docs build
