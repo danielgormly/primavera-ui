@@ -14,7 +14,7 @@ DOM-backed vanilla JS calendar. Currently monthly view only.
 ## Cal Interactions
 - [] hover style event extends to next day as needed
 - [] Dragging 24hr events left/right
-- [] Dragging 24hr events start/finish
+- [x] Dragging 24hr events start/finish (resize from pill edges)
 - [] Click event to select / bring to front
 - [] Drag and drop calendar events
 - [x] tap to highlight neat 15min interval (to create new event)
@@ -26,7 +26,7 @@ DOM-backed vanilla JS calendar. Currently monthly view only.
 - [] Month/Year that shows up on pan
 
 ## Times & time zones
-- [] Change between 12/24hr time
+- [x] Change between 12/24hr time
 - [] Change time zone
 - [] Add time zone
 - [] Events falling on DST borders... move for recurring events..? or show that it's a fake or additional hour etc

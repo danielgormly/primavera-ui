@@ -309,7 +309,7 @@ export class EventDrag {
       const event = cal.db.get(id);
       if (!event) continue;
       const { start, end } = moved(event, this.delta);
-      el.innerText = getTimeRange(start.valueOf(), end.valueOf());
+      el.innerText = getTimeRange(start.valueOf(), end.valueOf(), cal.hour12);
     }
   }
   private drop() {

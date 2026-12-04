@@ -7,7 +7,7 @@ import {
   darkEventSchemes,
 } from "./colours";
 import { EventDB } from "./state";
-import { getStartOfWeek, utcZeroDate } from "./time";
+import { getHourLabel, getStartOfWeek, utcZeroDate } from "./time";
 import { EventRenderCoordinator } from "./events/coordinator";
 import { createCalStyleTag, createColoursStyleTag } from "./css";
 import {
@@ -29,7 +29,7 @@ import {
   eventRefs,
 } from "./events/intents";
 
-type TimeFormat = "24hr" | "12hr";
+export type TimeFormat = "24hr" | "12hr";
 
 let globalIndex = 0; // track id
 
@@ -364,6 +364,21 @@ export class PrimaveraCal {
       // Regular drag of event internal adjacent to bottom edge - drag end of event (can invert to start of event)
       // - nb. ghost event stays in place, while opaque event gets dragged
     }
+  }
+  get hour12() {
+    return this.timeFormat === "12hr";
+  }
+  // Relabels everything showing a time; layouts don't change, so no worker round trip
+  setTimeFormat(format: TimeFormat) {
+    if (format === this.timeFormat) return;
+    this.timeFormat = format;
+    this.container
+      ?.querySelectorAll<HTMLElement>(".time-grid-label")
+      .forEach((el, i) => (el.textContent = getHourLabel(i + 1, this.hour12)));
+    if (this.nowMarker) this.nowMarker.lastKey = "";
+    this.coordinator.relabel();
+    this.create.render();
+    this.act();
   }
   changeTheme = (theme: Theme) => {
     this.theme = theme;

@@ -45,6 +45,14 @@ db.upsert([
     allDay: true,
     color: pick("yellow"),
   },
+  {
+    id: "3",
+    title: "Offsite",
+    start: new Date(today.valueOf() + (3 * 24 + 10) * 3600_000), // timed, 28h: in the all-day row
+    end: new Date(today.valueOf() + (4 * 24 + 14) * 3600_000),
+    allDay: false,
+    color: pick("green"),
+  },
   ...generateEvents(eventCount, seed),
 ]);
 db.ready = true;
@@ -67,6 +75,7 @@ cal.container!.addEventListener(EVENT_CREATE_INTENT, (e) => {
   db.upsert({ id: crypto.randomUUID(), title: title ?? "", start, end, allDay, color: pick("blue") });
 });
 draftEditor();
+(window as any).cal = cal;
 (window as any).db = db; // poke at live updates from the console
 
 // Floating title input beside a new event draft. Typing anything keeps the draft: Enter or
@@ -124,6 +133,7 @@ const params = {
     | "dark",
   daysVisible: cal.transform.daysVisible,
   hideScrollbarX: false,
+  timeFormat: cal.timeFormat,
   events: eventCount,
   seed,
   colours: colourMode as "all" | "graphite",
@@ -159,6 +169,9 @@ view
 view
   .addBinding(params, "daysVisible", { label: "days", min: 1, max: 31, step: 1 })
   .on("change", ({ value }) => cal.setDaysVisible(value));
+view
+  .addBinding(params, "timeFormat", { label: "time", options: { "24hr": "24hr", "12hr": "12hr" } })
+  .on("change", ({ value }) => cal.setTimeFormat(value));
 view
   .addBinding(params, "hideScrollbarX", { label: "hide x scroll" })
   .on("change", ({ value }) => cal.setScrollbarXHidden(value));

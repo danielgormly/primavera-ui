@@ -157,6 +157,11 @@ export class EventRenderCoordinator {
     });
     this.cal.allDayEvents?.reflow();
   }
+  // Re-renders every time label (time format changed). Day layouts are reused as is.
+  relabel() {
+    this.renderedCache.clear();
+    this.allDayDirty = true;
+  }
   // Designed to be run on an animation frame ticks, figures out which days are dirty, starting with the assumption that none are
   // TODO: Stinky code
   tick(maxMs = 16) {
@@ -251,6 +256,7 @@ export class EventRenderCoordinator {
         this.cal.selection,
         this.cal.drag,
         this.cal.resize,
+        this.cal.hour12,
       );
       this.renderedCache.set(dateVal, version);
     }

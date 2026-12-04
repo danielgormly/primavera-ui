@@ -230,7 +230,7 @@ export class EventCreate {
     for (const target of targets) target.classList.add("draft-target");
     const label = document.createElement("div");
     label.className = "draft-time";
-    label.innerText = getTimeRange(draft.start.valueOf(), draft.end.valueOf());
+    label.innerText = getTimeRange(draft.start.valueOf(), draft.end.valueOf(), cal.hour12);
     targets[0]?.appendChild(label);
     this.gridLayer.replaceChildren(...targets);
   }

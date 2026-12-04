@@ -113,20 +113,21 @@ export function createCalStyleTag(instanceId: string) {
       z-index: 10;
     }
     #${instanceId} .all-day {
-      height: calc(26px * var(--rows));
+      /* 1px less for the 2px bottom border, so the header stays 26px * (rows + 1) tall */
+      height: calc(26px * var(--rows) - 1px);
       transition: 0.2s height;
     }
     #${instanceId}.light .all-day {
       background: var(--white);
       border-top: 1px solid #f0f0f0;
       border-right: 1px solid #f0f0f0;
-      border-bottom: 1px solid #f0f0f0;
+      border-bottom: 2px solid #f0f0f0;
     }
     #${instanceId}.dark .all-day {
         background: var(--black);
         border-top: 1px solid #1e1e1e;
         border-right: 1px solid #1e1e1e;
-        border-bottom: 1px solid #1e1e1e;
+        border-bottom: 2px solid #1e1e1e;
     }
     #${instanceId} .date-label {
       display: block;
@@ -321,6 +322,20 @@ export function createCalStyleTag(instanceId: string) {
       white-space: pre;
       overflow-x: hidden;
     }
+    /* Title then times (timed events); the times give way first when space runs out */
+    #${instanceId} .all-day-event-title {
+      flex: 0 1 auto;
+      min-width: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    #${instanceId} .all-day-event .event-time {
+      flex: 0 1000 auto;
+      min-width: 0;
+      overflow: hidden;
+      margin-left: 0.5em;
+      opacity: 0.7;
+    }
     #${instanceId} .all-day-event-count {
       position: absolute;
       height: 24px;
@@ -393,8 +408,27 @@ export function createCalStyleTag(instanceId: string) {
     #${instanceId}.resizing-events, #${instanceId}.resizing-events * {
       cursor: ns-resize !important;
     }
-    #${instanceId} .event.resizing {
+    #${instanceId} .event.resizing, #${instanceId} .all-day-event.resizing {
       opacity: 0.5;
+    }
+    /* All-day row pills resize by whole days from their left/right edges */
+    #${instanceId} .all-day-event .resize-handle {
+      top: 0;
+      bottom: 0;
+      left: auto;
+      right: auto;
+      width: 6px;
+      height: auto;
+      cursor: ew-resize;
+    }
+    #${instanceId} .all-day-event .resize-handle.resize-start {
+      left: 0;
+    }
+    #${instanceId} .all-day-event .resize-handle.resize-end {
+      right: 0;
+    }
+    #${instanceId}.resizing-days, #${instanceId}.resizing-days * {
+      cursor: ew-resize !important;
     }
     #${instanceId} .drag-preview {
       position: absolute;

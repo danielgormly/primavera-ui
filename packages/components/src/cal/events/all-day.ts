@@ -1,6 +1,6 @@
 import { PrimaveraCal } from "../cal";
 import { CalendarEvent } from "../model";
-import { utcZeroDate } from "../time";
+import { getTimeRange, utcZeroDate } from "../time";
 import { ExpandedEventLayoutSet } from "./layout";
 
 const defaultExpandedState = false;
@@ -25,6 +25,42 @@ export class AllDayEvents {
     this.rows = count || 1; // Ensure minimum is 1, even if no rows in layout
     this.cal.container?.style.setProperty("--rows", this.rows.toFixed());
   }
+  // A pill spanning `days` columns from the day keyed `startZero`, in lane offset `y` (px)
+  private eventEl(event: CalendarEvent, startZero: number, days: number, y?: number) {
+    const { cal } = this;
+    const div = document.createElement("div");
+    div.classList.add("all-day-event", `col_${event.color}`);
+    div.dataset.eventId = event.id;
+    if (cal.selection.has(event.id)) div.classList.add("selected");
+    if (cal.drag.has(event.id)) div.classList.add("dragging");
+    if (cal.resize.has(event.id)) div.classList.add("resizing");
+    // Kept for reflow()
+    div.dataset.x = String(startZero);
+    div.dataset.days = String(days);
+    if (y !== undefined) div.dataset.y = String(y);
+    const x = cal.transform.dateToX(startZero);
+    div.style.transform =
+      y === undefined ? `translate(${x}px)` : `translate(${x}px) translateY(${y}px)`;
+    div.style.width = `${cal.transform.dayPx * days - 3}px`;
+    const title = document.createElement("span");
+    title.className = "all-day-event-title";
+    title.innerText = event.title;
+    div.appendChild(title);
+    // Timed events here run a day or more: the columns show the days, this shows the hours
+    if (!event.allDay) {
+      const time = document.createElement("span");
+      time.className = "event-time";
+      time.innerText = getTimeRange(event.start.valueOf(), event.end.valueOf(), cal.hour12);
+      div.appendChild(time);
+    }
+    // Grab zones along the left (start) and right (end) edges (see resize.ts)
+    for (const edge of ["start", "end"]) {
+      const handle = document.createElement("div");
+      handle.className = `resize-handle resize-${edge}`;
+      div.appendChild(handle);
+    }
+    return div;
+  }
   // TODO: Consider using an allDay idCache to access events, rather than passing everything between workers
   renderExpanded(layout: ExpandedEventLayoutSet) {
     this.renderedExpanded = true;
@@ -32,20 +68,9 @@ export class AllDayEvents {
     const divs: HTMLDivElement[] = [];
     layout.forEach((lane, laneIndex) => {
       lane.forEach((event) => {
-        const x = this.cal.transform.dateToX(event.startZero);
-        const y = laneIndex * 26;
-        const div = document.createElement("div");
-        div.classList.add("all-day-event", `col_${event.color}`);
-        div.dataset.eventId = event.id;
-        if (this.cal.selection.has(event.id)) div.classList.add("selected");
-        if (this.cal.drag.has(event.id)) div.classList.add("dragging");
-        div.dataset.x = String(event.startZero);
-        div.dataset.y = String(y);
-        div.dataset.days = String(event.durationDays);
-        div.style.transform = `translate(${x}px) translateY(${y}px)`;
-        div.style.width = `${this.cal.transform.dayPx * event.durationDays - 3}px`; // TODO: We need to actually vary it!
-        div.innerText = event.title;
-        divs.push(div);
+        divs.push(
+          this.eventEl(event, event.startZero, event.durationDays, laneIndex * 26),
+        );
       });
     });
     this.updateRowCount(layout.length);
@@ -59,21 +84,9 @@ export class AllDayEvents {
     labels: Map<number, number>,
   ) {
     this.renderedExpanded = false;
-    const divs = events.map((event) => {
-      const startZero = utcZeroDate(event.start).valueOf();
-      const x = this.cal.transform.dateToX(startZero);
-      const div = document.createElement("div");
-      div.classList.add("all-day-event", `col_${event.color}`);
-      div.dataset.eventId = event.id;
-      if (this.cal.selection.has(event.id)) div.classList.add("selected");
-      if (this.cal.drag.has(event.id)) div.classList.add("dragging");
-      div.dataset.x = String(startZero);
-      div.dataset.days = String(event.dayLength);
-      div.style.transform = `translate(${x}px)`;
-      div.style.width = `${this.cal.transform.dayPx * event.dayLength - 3}px`; // TODO: We need to actually vary it!
-      div.innerText = event.title;
-      return div;
-    });
+    const divs = events.map((event) =>
+      this.eventEl(event, utcZeroDate(event.start).valueOf(), event.dayLength),
+    );
 
     // Render events:
     this.container.innerHTML = "";

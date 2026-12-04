@@ -35,6 +35,13 @@ The all-day row shows events with `allDay: true` and timed events lasting **24 h
 more** (elapsed). A long timed event covers every day it touches, whole. Resizing a timed
 event is capped just under 24 hours so it can't jump into the row mid-resize.
 
+- Timed events in the row show their start and end times after the title (`10:00–14:00`).
+  The columns already show the days. When space runs out, the times are cut off before the title.
+- Pills resize from their left (start) and right (end) edges by whole calendar days. A timed
+  event keeps its wall-clock times. The edge stops at the shortest length that keeps the event
+  in the row: one day for all-day events, 24 hours for timed ones. It never inverts.
+  Releasing dispatches a change intent, like a timed resize; Escape cancels.
+
 ### Adapting floating sources
 
 Calendars commonly store all-day events as floating dates (`2026-12-04`, iCalendar
@@ -54,6 +61,13 @@ model above on each device:
 
 Because the stored value is floating, each device rebuilds its own local midnight and
 "Dec 4" stays Dec 4 everywhere.
+
+## Time format
+
+`cal.timeFormat` is `"24hr"` (default) or `"12hr"`; change it with `cal.setTimeFormat()`. It
+applies to every time shown: hour labels (`13:00` / `1pm`), the now marker, and event, draft
+and drag/resize labels. 12hr times drop `:00` on the hour (`2pm`, `2:30pm`). A 12hr range
+under 12 hours drops a meridiem the start shares with the end (`9–10:30am`, but `11am–1pm`).
 
 ## Creating events
 

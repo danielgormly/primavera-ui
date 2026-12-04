@@ -2,6 +2,7 @@ import { PrimaveraCal } from "../cal";
 import { CalendarEvent } from "../model";
 import {
   getDateUTC,
+  getHourLabel,
   getTime,
   getTimeRange,
   getTimeZoneName,
@@ -22,6 +23,7 @@ function EventEl(
   selected: boolean,
   dragging: boolean,
   resizing: boolean,
+  hour12: boolean,
 ) {
   const div = document.createElement("div");
   div.classList.add("event", `col_${event.color}`);
@@ -43,7 +45,7 @@ function EventEl(
     title.innerText = event.title;
     const time = document.createElement("div");
     time.className = "event-time";
-    time.innerText = getTimeRange(event.start.valueOf(), event.end.valueOf()); // TODO: Consider caching
+    time.innerText = getTimeRange(event.start.valueOf(), event.end.valueOf(), hour12); // TODO: Consider caching
     div.append(title, time);
   }
   // Grab zones along the edges this segment owns (see resize.ts)
@@ -151,6 +153,7 @@ export function renderDayLayout(
   selection: EventSelection,
   drag: EventDrag,
   resize: EventResize,
+  hour12: boolean,
 ) {
   // Create events
   const events: HTMLDivElement[] = [];
@@ -164,6 +167,7 @@ export function renderDayLayout(
           selection.has(event.id),
           drag.has(event.id),
           resize.has(event.id),
+          hour12,
         ),
       );
     } else {
@@ -214,7 +218,7 @@ export function TimesEl(cal: PrimaveraCal) {
     if (i >= 1 && i <= 24) {
       const label = document.createElement("div");
       label.className = "time-grid-label";
-      label.textContent = `${i.toString().padStart(2, "0")}:00`;
+      label.textContent = getHourLabel(i, cal.hour12);
       label.style.right = `${cal.transform.margin}px`;
       label.style.top = `${pxOffset}px`;
       labels.appendChild(label);
@@ -244,7 +248,7 @@ export class NowMarker {
   // Cheap enough to call every frame
   update() {
     const now = new Date();
-    const time = getTime(now.valueOf());
+    const time = getTime(now.valueOf(), this.cal.hour12);
     const { hourPx } = this.cal.transform;
     const key = `${time}_${hourPx}`;
     if (key === this.lastKey) return;

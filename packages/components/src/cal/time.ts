@@ -136,14 +136,34 @@ export function addDaysNumber(number: number, i: number) {
   return addDays(new Date(number), i).valueOf();
 }
 
-export function getTime(dateNum: number) {
+const pad2 = (n: number) => n.toString().padStart(2, "0");
+
+// "14:30" / "2:30pm" ("2pm" on the hour)
+export function getTime(dateNum: number, hour12 = false) {
   const date = new Date(dateNum);
-  return `${date.getHours().toString().padStart(2, "0")}:${date.getMinutes().toString().padStart(2, "0")}`;
+  const hours = date.getHours();
+  const minutes = date.getMinutes();
+  if (!hour12) return `${pad2(hours)}:${pad2(minutes)}`;
+  const mins = minutes ? `:${pad2(minutes)}` : "";
+  return `${hours % 12 || 12}${mins}${hours < 12 ? "am" : "pm"}`;
 }
 
-// "08:00–10:00" (en dash)
-export function getTimeRange(start: number, end: number) {
-  return `${getTime(start)}–${getTime(end)}`;
+// "08:00–10:00" / "8–10am" (en dash). In 12hr the start drops a meridiem it shares with the
+// end, unless the range is long enough for that to be ambiguous.
+export function getTimeRange(start: number, end: number, hour12 = false) {
+  const from = getTime(start, hour12);
+  const to = getTime(end, hour12);
+  if (!hour12) return `${from}–${to}`;
+  const sameHalf =
+    new Date(start).getHours() < 12 === new Date(end).getHours() < 12;
+  const short = end - start < oneDayMs / 2;
+  return sameHalf && short ? `${from.slice(0, -2)}–${to}` : `${from}–${to}`;
+}
+
+// Hour column label for the line at `hour` (1–24) e.g. "13:00" / "1pm"
+export function getHourLabel(hour: number, hour12 = false) {
+  if (!hour12) return `${pad2(hour)}:00`;
+  return `${hour % 12 || 12}${hour % 24 < 12 ? "am" : "pm"}`;
 }
 
 // Short name of the local time zone at the given moment e.g. "AEST"
