@@ -62,6 +62,23 @@ model above on each device:
 Because the stored value is floating, each device rebuilds its own local midnight and
 "Dec 4" stays Dec 4 everywhere.
 
+## Visible range
+
+The view shows `daysVisible` whole day columns (`cal.setDaysVisible(n)`, default 14, max 100),
+starting from the column flush against the time column. Scrolling snaps to day columns.
+
+- `cal.visibleRange` is `{ start, end, days }`, or `null` before mount. `start` is local
+  midnight of the first visible day and `end` is local midnight after the last
+  (exclusive, `days` calendar days later). These are local-midnight `Date`s like all-day
+  events, so they're DST safe.
+- Mid-scroll, the first visible day is the column whose leading line is nearest the time
+  column, the same day a settled scroll would snap to.
+- `cal-range-change` fires on the container (bubbling) with the range as `detail`
+  whenever `start` or `days` changes: on mount, as the scroll passes a day, and after
+  `setDaysVisible`. It fires once per day crossed, not on every scrolled pixel, and is
+  checked on animation frames.
+- `cal.scrollTo(date)` moves the view so `date`'s day is first.
+
 ## Time format
 
 `cal.timeFormat` is `"24hr"` (default) or `"12hr"`; change it with `cal.setTimeFormat()`. It

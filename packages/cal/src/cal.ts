@@ -7,7 +7,7 @@ import {
   darkEventSchemes,
 } from "./colours";
 import { EventDB } from "./state";
-import { getHourLabel, getStartOfWeek, utcZeroDate } from "./time";
+import { getHourLabel, getStartOfWeek, localZeroDate, utcZeroDate } from "./time";
 import { EventRenderCoordinator } from "./events/coordinator";
 import { createCalStyleTag, createColoursStyleTag } from "./css";
 import {
@@ -28,6 +28,7 @@ import {
   EVENT_DELETE_INTENT,
   eventRefs,
 } from "./events/intents";
+import { RANGE_CHANGE_EVENT, type VisibleRange } from "./events/range";
 
 export type TimeFormat = "24hr" | "12hr";
 
@@ -83,6 +84,7 @@ export class PrimaveraCal {
   styleTags: HTMLStyleElement[];
   resizeObserver?: ResizeObserver;
   frameId: number | null = null; // rAF id of the draw loop
+  lastRangeKey = ""; // start + days of the last emitted cal-range-change
   destroyed = false;
   constructor(db: EventDB) {
     this.id = `primavera-cal-${globalIndex}`;
@@ -416,6 +418,26 @@ export class PrimaveraCal {
     this.container.style.setProperty("--scrollbar-x", `${clip}px`);
     this.container.style.setProperty("--scrollbar-x-pad", `${clip - measured}px`);
   }
+  // The days in view: local midnight of the first visible day, up to (excluding) local
+  // midnight after the last. Mid-scroll, the first day is the one a snap would land on.
+  get visibleRange(): VisibleRange | null {
+    if (!this.scrollable) return null;
+    const { dayPx, timeColWidth, originDate, daysVisible } = this.transform;
+    const day = Math.round((this.scrollable.scrollLeft + timeColWidth) / dayPx);
+    const start = localZeroDate(new Date(originDate + day * 864e5));
+    const end = new Date(start.getFullYear(), start.getMonth(), start.getDate() + daysVisible);
+    return { start, end, days: daysVisible };
+  }
+  emitRangeChange() {
+    const range = this.visibleRange;
+    if (!range) return;
+    const key = `${range.start.valueOf()}:${range.days}`;
+    if (key === this.lastRangeKey) return;
+    this.lastRangeKey = key;
+    this.container?.dispatchEvent(
+      new CustomEvent<VisibleRange>(RANGE_CHANGE_EVENT, { detail: range, bubbles: true }),
+    );
+  }
   get scrollHeight() {
     return this.transform.hourPx * 24;
   }
@@ -445,6 +467,7 @@ export class PrimaveraCal {
     }
     this.transform.updateClipspace();
     this.coordinator.tick();
+    this.emitRangeChange();
   }
   frame() {
     if (this.destroyed) return;

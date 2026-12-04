@@ -25,3 +25,8 @@ export {
   SELECTION_CHANGE_EVENT,
   type SelectionChangeDetail,
 } from "./events/selection";
+export {
+  RANGE_CHANGE_EVENT,
+  type VisibleRange,
+  type RangeChangeDetail,
+} from "./events/range";

@@ -1,6 +1,7 @@
 import { Pane } from "tweakpane";
 import * as EssentialsPlugin from "@tweakpane/plugin-essentials";
 import {
+  RANGE_CHANGE_EVENT,
   PrimaveraCal,
   EventDB,
   EVENT_CHANGE_INTENT,
@@ -9,6 +10,7 @@ import {
   DRAFT_CHANGE_EVENT,
 } from "../src";
 import type {
+  VisibleRange,
   CalendarEventConstructorProps,
   DraftChangeDetail,
   EventCreateIntentDetail,
@@ -78,6 +80,11 @@ db.ready = true;
 const cal = new PrimaveraCal(db);
 cal.setDaysVisible(7);
 cal.mount(document.getElementById("cal")! as HTMLDivElement);
+
+cal.container!.addEventListener(RANGE_CHANGE_EVENT, (e) => {
+  const { start, end, days } = (e as CustomEvent<VisibleRange>).detail;
+  console.log("range", start.toDateString(), "→", end.toDateString(), `(${days}d)`);
+});
 
 // Stands in for the app's store: intents are applied and flow back into the db
 cal.container!.addEventListener(EVENT_DELETE_INTENT, (e) => {
