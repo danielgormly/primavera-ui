@@ -1,4 +1,5 @@
 import { PrimaveraCal } from "./cal";
+import { HOUR_PX } from "./css";
 import { getStartOfWeekUTC, getDateArray, DayRange, utcZeroDate } from "./time";
 
 const startOfWeekUTC = getStartOfWeekUTC(new Date());
@@ -7,7 +8,7 @@ const startOfWeekUTC = getStartOfWeekUTC(new Date());
 export class CalendarTransform {
   cal: PrimaveraCal;
   // Start dimensions
-  hourPx = 50; // 1 hour grid height
+  hourPx = HOUR_PX; // 1 hour grid height, see css.ts
   dayPx = 100; // 1 day grid width
   margin = 10;
   timeColWidth = 50;

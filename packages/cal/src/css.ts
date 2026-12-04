@@ -1,8 +1,10 @@
 import { EventSchemes } from "./colours";
 
 // Timed event text metrics, shared with EventEl so it can work out how many whole lines fit
-export const EVENT_LINE_PX = 13;
+export const EVENT_LINE_PX = 14;
 export const EVENT_PAD_Y_PX = 2; // top & bottom, inside the 1px border
+// Hour row height: a 1-hour event fits exactly 3 lines inside its padding and 1px borders
+export const HOUR_PX = 3 * EVENT_LINE_PX + 2 * EVENT_PAD_Y_PX + 2;
 
 export function createCalStyleTag(instanceId: string) {
   const style = document.createElement("style");
@@ -159,7 +161,7 @@ export function createCalStyleTag(instanceId: string) {
       width: 50px;
       z-index: 10;
       font-size: 10px;
-      height: 1221px; /* TODO: make dynamic */
+      height: ${24 * HOUR_PX + 21}px;
       text-align: center;
       box-sizing: border-box; /* keeps the right border inside the 50px, where a day's own line would sit */
       cursor: default;

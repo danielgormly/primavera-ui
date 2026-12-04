@@ -53,6 +53,24 @@ db.upsert([
     allDay: false,
     color: pick("green"),
   },
+  // Long titles at a range of durations, to show how event text fits the lines available
+  ...(
+    [
+      [0, 11, 0.5, "Quarterly planning review with the product and design teams", "cornflower"],
+      [0, 13, 0.75, "Lunch with Alex to talk about the onboarding redesign", "orange"],
+      [0, 15, 1, "Customer interview: enterprise billing pain points and renewals", "red"],
+      [1, 10, 1.5, "Architecture deep dive on the sync engine and offline conflict resolution", "kraft"],
+      [1, 14, 2, "Hiring panel debrief for the senior frontend engineer role, plus next steps for the pipeline", "blue"],
+      [2, 9, 0.25, "Quick check-in about the release candidate before it goes out", "green"],
+    ] as const
+  ).map(([day, hour, hours, title, color], i) => ({
+    id: `long-${i}`,
+    title,
+    start: new Date(today.valueOf() + (day * 24 + hour) * 3600_000),
+    end: new Date(today.valueOf() + (day * 24 + hour + hours) * 3600_000),
+    allDay: false,
+    color: pick(color),
+  })),
   ...generateEvents(eventCount, seed),
 ]);
 db.ready = true;
@@ -208,7 +226,20 @@ live.addButton({ title: "Delete selected" }).on("click", () => db.delete([...cal
 function generateEvents(count: number, seed: number): CalendarEventConstructorProps[] {
   const rand = mulberry32(seed);
   const colors = colours;
-  const titles = ["Sync", "Review", "Lunch", "Planning", "1:1", "Focus", "Retro", "Call", "Demo"];
+  const titles = [
+    "Sync",
+    "Review",
+    "Lunch",
+    "Planning",
+    "1:1",
+    "Focus",
+    "Retro",
+    "Call",
+    "Demo",
+    "Design review: new settings and account management flows",
+    "Weekly sync with the platform infrastructure team",
+    "Focus time — finish the migration plan and write it up",
+  ];
   const events: CalendarEventConstructorProps[] = [];
   for (let i = 0; i < count; i++) {
     const day = new Date(today);
