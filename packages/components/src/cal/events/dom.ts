@@ -12,6 +12,7 @@ import { AllDayEvents } from "./all-day";
 import { DayLayout, EventLayout } from "./layout";
 import { EventSelection } from "./selection";
 import { EventDrag } from "./drag";
+import { EventResize } from "./resize";
 import expandIcon from "../icons/expand.svg?raw";
 import collapseIcon from "../icons/collapse.svg?raw";
 
@@ -20,11 +21,13 @@ function EventEl(
   event: CalendarEvent,
   selected: boolean,
   dragging: boolean,
+  resizing: boolean,
 ) {
   const div = document.createElement("div");
   div.classList.add("event", `col_${event.color}`);
   if (selected) div.classList.add("selected");
   if (dragging) div.classList.add("dragging");
+  if (resizing) div.classList.add("resizing");
   div.dataset.eventId = event.id;
   div.style.top = `${layout.y}px`;
   div.style.setProperty("--x", layout.x.toString()); // left/width, see css.ts
@@ -43,7 +46,16 @@ function EventEl(
     time.innerText = getTimeRange(event.start.valueOf(), event.end.valueOf()); // TODO: Consider caching
     div.append(title, time);
   }
+  // Grab zones along the edges this segment owns (see resize.ts)
+  if (layout.startsToday) div.appendChild(ResizeHandle("start"));
+  if (layout.endsToday) div.appendChild(ResizeHandle("end"));
   return div;
+}
+
+function ResizeHandle(edge: "start" | "end") {
+  const handle = document.createElement("div");
+  handle.className = `resize-handle resize-${edge}`;
+  return handle;
 }
 
 export function GridLines(cal: PrimaveraCal) {
@@ -138,6 +150,7 @@ export function renderDayLayout(
   data: Map<string, CalendarEvent>,
   selection: EventSelection,
   drag: EventDrag,
+  resize: EventResize,
 ) {
   // Create events
   const events: HTMLDivElement[] = [];
@@ -145,7 +158,13 @@ export function renderDayLayout(
     const event = data.get(eventLayout.id);
     if (event) {
       events.push(
-        EventEl(eventLayout, event, selection.has(event.id), drag.has(event.id)),
+        EventEl(
+          eventLayout,
+          event,
+          selection.has(event.id),
+          drag.has(event.id),
+          resize.has(event.id),
+        ),
       );
     } else {
       console.warn(`Event ${eventLayout.id} not found in data cache`);

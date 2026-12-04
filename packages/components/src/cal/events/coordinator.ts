@@ -242,6 +242,7 @@ export class EventRenderCoordinator {
         data.data,
         this.cal.selection,
         this.cal.drag,
+        this.cal.resize,
       );
       this.renderedCache.set(dateVal, version);
     }

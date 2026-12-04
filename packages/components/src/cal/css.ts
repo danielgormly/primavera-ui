@@ -375,6 +375,27 @@ export function createCalStyleTag(instanceId: string) {
     #${instanceId} .event.dragging, #${instanceId} .all-day-event.dragging {
       opacity: 0.5;
     }
+    /* Event resize (see events/resize.ts): grab zones along the top/bottom edges */
+    #${instanceId} .resize-handle {
+      position: absolute;
+      left: 0;
+      right: 0;
+      height: 6px;
+      cursor: ns-resize;
+      z-index: 1;
+    }
+    #${instanceId} .resize-handle.resize-start {
+      top: 0;
+    }
+    #${instanceId} .resize-handle.resize-end {
+      bottom: 0;
+    }
+    #${instanceId}.resizing-events, #${instanceId}.resizing-events * {
+      cursor: ns-resize !important;
+    }
+    #${instanceId} .event.resizing {
+      opacity: 0.5;
+    }
     #${instanceId} .drag-preview {
       position: absolute;
       top: 0;

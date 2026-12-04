@@ -21,6 +21,7 @@ import {
 import { AllDayEvents } from "./events/all-day";
 import { EventSelection } from "./events/selection";
 import { EventDrag } from "./events/drag";
+import { EventResize } from "./events/resize";
 import {
   dispatchIntent,
   EVENT_DELETE_INTENT,
@@ -75,6 +76,7 @@ export class PrimaveraCal {
   coordinator = new EventRenderCoordinator(this);
   selection = new EventSelection(this);
   drag = new EventDrag(this);
+  resize = new EventResize(this);
   stats?: { begin: () => void; end: () => void };
   // Interactions
   dragSelect = false;
@@ -315,8 +317,8 @@ export class PrimaveraCal {
   }
   // Click selects an event; shift/cmd/ctrl-click adds or removes it. Clicking empty grid clears.
   click(event: MouseEvent) {
-    if (this.drag.suppressClick) {
-      this.drag.suppressClick = false;
+    if (this.drag.suppressClick || this.resize.suppressClick) {
+      this.drag.suppressClick = this.resize.suppressClick = false;
       return;
     }
     const target = event.target as Element | null;
@@ -336,7 +338,8 @@ export class PrimaveraCal {
     }
   }
   mouseDown(event: MouseEvent) {
-    this.drag.mouseDown(event);
+    // Edge handles resize; anywhere else on an event drags it
+    if (!this.resize.mouseDown(event)) this.drag.mouseDown(event);
     // TODO: This may have to go in interactions/ui-objects - or just check if we've hit something
     if (event.shiftKey) {
       // TODO: Start drag select
@@ -436,6 +439,7 @@ export class PrimaveraCal {
   }
   cleanUp() {
     this.drag.end();
+    this.resize.end();
     this.unsubscribeDB();
   }
 }

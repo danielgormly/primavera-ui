@@ -4,7 +4,7 @@ import { addDays, getTimeRange, oneDayMs, utcZeroDate } from "../time";
 import { dispatchIntent, EVENT_CHANGE_INTENT, eventRefs } from "./intents";
 
 const DRAG_THRESHOLD_PX = 4; // movement before a press on an event becomes a drag
-const SNAP_MS = 15 * 60_000; // the grabbed event's start snaps to quarter hours
+export const SNAP_MS = 15 * 60_000; // the grabbed event's start snaps to quarter hours
 const STACK_MAX = 3; // events stacked beneath the grabbed one in the preview
 const STACK_OFFSET_PX = 4;
 const MIN_TIMED_HEIGHT = 22; // matches calcDayLayout
@@ -32,6 +32,44 @@ function moved(event: CalendarEvent, delta: Delta) {
   const start = new Date(addDays(event.start, delta.days).valueOf() + delta.ms);
   const end = new Date(start.valueOf() + event.end.valueOf() - event.start.valueOf());
   return { start, end };
+}
+
+// Pointer in scroll content px, with y measured from the top of the time grid
+export function gridPoint(cal: PrimaveraCal, clientX: number, clientY: number) {
+  const scrollable = cal.scrollable!;
+  const x =
+    clientX - scrollable.getBoundingClientRect().left + scrollable.scrollLeft;
+  // .day-events sits below the (animated) all-day row; measure rather than recompute
+  const grid = cal.eventsContainer?.querySelector(".day-events");
+  const top = grid
+    ? grid.getBoundingClientRect().top
+    : scrollable.getBoundingClientRect().top - scrollable.scrollTop;
+  return { x, y: clientY - top };
+}
+
+// Blue outlines for a timed event spanning start-end: one per day it touches (e.g. crossing
+// midnight). Positioned for a .drag-targets layer in the events container.
+export function timedTargets(cal: PrimaveraCal, start: Date, end: Date) {
+  const { dayPx, hourPx } = cal.transform;
+  const startDay = utcZeroDate(start).valueOf();
+  const lastDay = utcZeroDate(new Date(Math.max(start.valueOf(), end.valueOf() - 1))).valueOf();
+  const targets: HTMLDivElement[] = [];
+  for (let day = startDay; day <= lastDay; day += oneDayMs) {
+    const date = new Date(day);
+    const localStart = new Date(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate());
+    const localEnd = addDays(localStart, 1);
+    const from = Math.max(start.valueOf(), localStart.valueOf());
+    const to = Math.min(end.valueOf(), localEnd.valueOf());
+    const fromDate = new Date(from);
+    const y = (fromDate.getHours() + fromDate.getMinutes() / 60) * hourPx;
+    const div = document.createElement("div");
+    div.className = "drag-target";
+    div.style.transform = `translate(${cal.transform.dateToX(day)}px, ${y}px)`;
+    div.style.width = `calc(${dayPx}px - var(--day-gap-right))`;
+    div.style.height = `${Math.max(((to - from) / 36e5) * hourPx, MIN_TIMED_HEIGHT)}px`;
+    targets.push(div);
+  }
+  return targets;
 }
 
 // Drags events. The grabbed event is copied into a preview following the cursor, with up to
@@ -134,7 +172,7 @@ export class EventDrag {
     this.fromAllDayRow = !!pending.el.closest(".all-day-events");
     this.ids = new Set([grabbed.id]); // grabbed first: it tops the preview stack
     for (const id of cal.selection.ids) if (cal.db.has(id)) this.ids.add(id);
-    this.origin = this.contentPoint(pending.x, pending.y);
+    this.origin = gridPoint(this.cal, pending.x, pending.y);
     const rect = pending.el.getBoundingClientRect();
     this.grabOffset = { x: pending.x - rect.left, y: pending.y - rect.top };
     this.delta = { days: 0, ms: 0 };
@@ -200,18 +238,6 @@ export class EventDrag {
     container.appendChild(preview);
     this.preview = preview;
   }
-  // Pointer in scroll content px, with y measured from the top of the time grid
-  private contentPoint(clientX: number, clientY: number) {
-    const scrollable = this.cal.scrollable!;
-    const x =
-      clientX - scrollable.getBoundingClientRect().left + scrollable.scrollLeft;
-    // .day-events sits below the (animated) all-day row; measure rather than recompute
-    const grid = this.cal.eventsContainer?.querySelector(".day-events");
-    const top = grid
-      ? grid.getBoundingClientRect().top
-      : scrollable.getBoundingClientRect().top - scrollable.scrollTop;
-    return { x, y: clientY - top };
-  }
   private update() {
     const { cal, grabbed } = this;
     if (!grabbed || !cal.container) return;
@@ -222,7 +248,7 @@ export class EventDrag {
     }px, ${this.client.y - containerRect.top - this.grabOffset.y}px)`;
     // Delta from day columns crossed and, for timed grabs, the snapped vertical travel
     const { dayPx, hourPx } = cal.transform;
-    const now = this.contentPoint(this.client.x, this.client.y);
+    const now = gridPoint(this.cal, this.client.x, this.client.y);
     const days =
       Math.floor(now.x / dayPx) - Math.floor(this.origin.x / dayPx);
     let ms = 0;
@@ -240,7 +266,7 @@ export class EventDrag {
   // Blue outline wherever each moving event will land
   private renderTargets() {
     const { cal } = this;
-    const { dayPx, hourPx } = cal.transform;
+    const { dayPx } = cal.transform;
     const grid: HTMLDivElement[] = [];
     const allDay: HTMLDivElement[] = [];
     for (const id of this.ids) {
@@ -260,22 +286,7 @@ export class EventDrag {
         allDay.push(div);
         continue;
       }
-      // One outline per day a timed event touches (e.g. crossing midnight)
-      for (let day = startDay; day <= lastDay; day += oneDayMs) {
-        const date = new Date(day);
-        const localStart = new Date(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate());
-        const localEnd = addDays(localStart, 1);
-        const from = Math.max(start.valueOf(), localStart.valueOf());
-        const to = Math.min(end.valueOf(), localEnd.valueOf());
-        const fromDate = new Date(from);
-        const y = (fromDate.getHours() + fromDate.getMinutes() / 60) * hourPx;
-        const div = document.createElement("div");
-        div.className = "drag-target";
-        div.style.transform = `translate(${cal.transform.dateToX(day)}px, ${y}px)`;
-        div.style.width = `calc(${dayPx}px - var(--day-gap-right))`;
-        div.style.height = `${Math.max(((to - from) / 36e5) * hourPx, MIN_TIMED_HEIGHT)}px`;
-        grid.push(div);
-      }
+      grid.push(...timedTargets(cal, start, end));
     }
     this.gridTargets?.replaceChildren(...grid);
     this.allDayTargets?.replaceChildren(...allDay);

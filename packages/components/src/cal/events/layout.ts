@@ -14,6 +14,7 @@ export interface EventLayout {
   x: number;
   y: number;
   startsToday: boolean;
+  endsToday: boolean;
   segment: number;
   cluster: number;
 }
@@ -101,6 +102,7 @@ export function calcDayLayout(
     const height = Math.max(((endTime - startTime) / 36e5) * hourHeight, 22);
     const y = timeToY(new Date(startTime), hourHeight);
     const startsToday = event.start >= clip;
+    const endsToday = event.end <= tomorrow;
     const segment = nextSegment(y, height);
     const cluster = nextCluster(y, height, segment);
     layoutMap.set(event.id, {
@@ -110,6 +112,7 @@ export function calcDayLayout(
       x: 0, // unset yet
       y,
       startsToday,
+      endsToday,
       segment,
       cluster,
     });
