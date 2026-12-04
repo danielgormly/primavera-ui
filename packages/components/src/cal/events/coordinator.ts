@@ -148,6 +148,14 @@ export class EventRenderCoordinator {
       cache.data.style.transform = `translate(${x}px)`;
       cache.data.style.width = `${this.cal.transform.dayPx}px`;
     }
+    // Header cells hold the all-day row's day backgrounds
+    this.cal.dayHeader?.childNodes.forEach((node) => {
+      if (!(node instanceof HTMLElement)) return;
+      const x = this.cal.transform.dateToX(Number(node.dataset.date));
+      node.style.transform = `translate(${x}px)`;
+      node.style.width = `${this.cal.transform.dayPx}px`;
+    });
+    this.cal.allDayEvents?.reflow();
   }
   // Designed to be run on an animation frame ticks, figures out which days are dirty, starting with the assumption that none are
   // TODO: Stinky code
