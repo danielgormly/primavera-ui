@@ -202,27 +202,6 @@ data.addButton({ title: "New seed" }).on("click", () => {
 });
 
 const live = pane.addFolder({ title: "Live updates" });
-live.addButton({ title: "Selected +1h" }).on("click", () => {
-  db.batch(() => {
-    for (const id of cal.selection.ids) {
-      const e = db.get(id);
-      if (e) db.update(id, { start: new Date(e.start.valueOf() + 3600_000), end: new Date(e.end.valueOf() + 3600_000) });
-    }
-  });
-});
-live.addButton({ title: "Selected +1 day" }).on("click", () => {
-  db.batch(() => {
-    for (const id of cal.selection.ids) {
-      const e = db.get(id);
-      if (e) db.update(id, { start: new Date(e.start.valueOf() + 86400_000), end: new Date(e.end.valueOf() + 86400_000) });
-    }
-  });
-});
-live.addButton({ title: "Add event now" }).on("click", () => {
-  const start = new Date();
-  start.setMinutes(Math.floor(start.getMinutes() / 15) * 15, 0, 0);
-  db.upsert({ id: crypto.randomUUID(), title: "New", start, end: new Date(start.valueOf() + 3600_000), allDay: false, color: pick("green") });
-});
 live.addButton({ title: "Delete selected" }).on("click", () => db.delete([...cal.selection.ids]));
 
 // Random events spread over ±6 weeks from today; ~15% all-day
