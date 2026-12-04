@@ -1,17 +1,25 @@
 import { PrimaveraCal } from "../cal";
 import { CalendarEvent } from "../model";
-import { addDays, getTimeRange, oneDayMs, utcZeroDate } from "../time";
+import {
+  addDays,
+  getTimeRange,
+  gridY,
+  minutesOfDay,
+  oneDayMs,
+  utcZeroDate,
+} from "../time";
 import { dispatchIntent, EVENT_CHANGE_INTENT, eventRefs } from "./intents";
 
 const DRAG_THRESHOLD_PX = 4; // movement before a press on an event becomes a drag
-export const SNAP_MS = 15 * 60_000; // the grabbed event's start snaps to quarter hours
+export const SNAP_MIN = 15; // the grabbed event's start snaps to quarter hours (wall clock)
+export const SNAP_MS = SNAP_MIN * 60_000;
 const STACK_MAX = 3; // events stacked beneath the grabbed one in the preview
 const STACK_OFFSET_PX = 4;
 const MIN_TIMED_HEIGHT = 22; // matches calcDayLayout
 
 interface Delta {
   days: number; // calendar days, so moves keep wall-clock time across DST
-  ms: number; // added after the day shift; timed events only
+  minutes: number; // wall-clock minutes added after the day shift; timed events only
 }
 
 // Rendered in the all-day row rather than the time grid (see coordinator.tick)
@@ -29,7 +37,8 @@ function moved(event: CalendarEvent, delta: Delta) {
       end: addDays(event.end, delta.days),
     };
   }
-  const start = new Date(addDays(event.start, delta.days).valueOf() + delta.ms);
+  const start = addDays(event.start, delta.days);
+  start.setMinutes(start.getMinutes() + delta.minutes); // wall clock, like the grid
   const end = new Date(start.valueOf() + event.end.valueOf() - event.start.valueOf());
   return { start, end };
 }
@@ -47,6 +56,13 @@ export function gridPoint(cal: PrimaveraCal, clientX: number, clientY: number) {
   return { x, y: clientY - top };
 }
 
+// Snaps a vertical grid drag from a wall-clock time: the grid is laid out in clock hours,
+// so travel is converted to clock minutes (not elapsed ms) and snapped on the local clock.
+// On DST days the result then lands where the pointer is.
+export function snapToGrid(minutes: number, dy: number, hourPx: number) {
+  return Math.round((minutes + (dy / hourPx) * 60) / SNAP_MIN) * SNAP_MIN;
+}
+
 // Blue outlines for a timed event spanning start-end: one per day it touches (e.g. crossing
 // midnight). Positioned for a .drag-targets layer in the events container.
 export function timedTargets(cal: PrimaveraCal, start: Date, end: Date) {
@@ -60,13 +76,13 @@ export function timedTargets(cal: PrimaveraCal, start: Date, end: Date) {
     const localEnd = addDays(localStart, 1);
     const from = Math.max(start.valueOf(), localStart.valueOf());
     const to = Math.min(end.valueOf(), localEnd.valueOf());
-    const fromDate = new Date(from);
-    const y = (fromDate.getHours() + fromDate.getMinutes() / 60) * hourPx;
+    const y = gridY(from, localEnd.valueOf(), hourPx);
     const div = document.createElement("div");
     div.className = "drag-target";
     div.style.transform = `translate(${cal.transform.dateToX(day)}px, ${y}px)`;
     div.style.width = `calc(${dayPx}px - var(--day-gap-right))`;
-    div.style.height = `${Math.max(((to - from) / 36e5) * hourPx, MIN_TIMED_HEIGHT)}px`;
+    const height = gridY(to, localEnd.valueOf(), hourPx) - y; // clock hours, as calcDayLayout
+    div.style.height = `${Math.max(height, MIN_TIMED_HEIGHT)}px`;
     targets.push(div);
   }
   return targets;
@@ -92,7 +108,7 @@ export class EventDrag {
   private origin = { x: 0, y: 0 }; // pointer at drag start, in scroll content px
   private client = { x: 0, y: 0 }; // last pointer position
   private grabOffset = { x: 0, y: 0 }; // pointer offset within the grabbed element
-  private delta: Delta = { days: 0, ms: 0 };
+  private delta: Delta = { days: 0, minutes: 0 };
   private deltaKey = "";
   private allDayTops = new Map<string, number>(); // y of each all-day event's lane
   private preview?: HTMLDivElement;
@@ -175,7 +191,7 @@ export class EventDrag {
     this.origin = gridPoint(this.cal, pending.x, pending.y);
     const rect = pending.el.getBoundingClientRect();
     this.grabOffset = { x: pending.x - rect.left, y: pending.y - rect.top };
-    this.delta = { days: 0, ms: 0 };
+    this.delta = { days: 0, minutes: 0 };
     this.deltaKey = "";
     // Keep each all-day event's lane for its outline (lanes only exist in the rendered DOM)
     this.allDayTops.clear();
@@ -251,16 +267,15 @@ export class EventDrag {
     const now = gridPoint(this.cal, this.client.x, this.client.y);
     const days =
       Math.floor(now.x / dayPx) - Math.floor(this.origin.x / dayPx);
-    let ms = 0;
+    let minutes = 0;
     if (!this.fromAllDayRow && !grabbed.allDay) {
-      const shifted = addDays(grabbed.start, days).valueOf();
-      const raw = shifted + ((now.y - this.origin.y) / hourPx) * 36e5;
-      ms = Math.round(raw / SNAP_MS) * SNAP_MS - shifted;
+      const from = minutesOfDay(grabbed.start);
+      minutes = snapToGrid(from, now.y - this.origin.y, hourPx) - from;
     }
-    const key = `${days}_${ms}`;
+    const key = `${days}_${minutes}`;
     if (key === this.deltaKey) return;
     this.deltaKey = key;
-    this.delta = { days, ms };
+    this.delta = { days, minutes };
     this.renderTargets();
   }
   // Blue outline wherever each moving event will land
@@ -298,8 +313,8 @@ export class EventDrag {
     }
   }
   private drop() {
-    const { days, ms } = this.delta;
-    if (days === 0 && ms === 0) return;
+    const { days, minutes } = this.delta;
+    if (days === 0 && minutes === 0) return;
     const changes = eventRefs(this.cal, this.ids).map((ref) => {
       const event = this.cal.db.get(ref.id)!;
       return { ...ref, patch: moved(event, this.delta) };

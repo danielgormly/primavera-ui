@@ -1,5 +1,5 @@
 import { PrimaveraCal } from "./cal";
-import { getStartOfWeekUTC, getDateArray, DayRange, utcMidnight } from "./time";
+import { getStartOfWeekUTC, getDateArray, DayRange, utcZeroDate } from "./time";
 
 const startOfWeekUTC = getStartOfWeekUTC(new Date());
 
@@ -29,10 +29,11 @@ export class CalendarTransform {
     this.cal = cal;
   }
 
-  // Origin date is the date at x=0, equal to utc midnight minus the days that fit between it & 0
+  // Origin date is the date at x=0: today's column (local date as a UTC midnight key) minus
+  // the days that fit between it & 0
   calcOriginDate() {
     return (
-      utcMidnight(new Date()) -
+      utcZeroDate(new Date()).valueOf() -
       Math.floor((0.5 * this.scrollChildWidth) / this.dayPx) * 864e5
     );
   }

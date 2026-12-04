@@ -1,7 +1,7 @@
 import { PrimaveraCal } from "../cal";
 import { CalendarEvent } from "../model";
-import { addDays, getTimeRange, oneDayMs } from "../time";
-import { gridPoint, SNAP_MS, timedTargets } from "./drag";
+import { atLocalMinutes, getTimeRange, minutesOfDay, oneDayMs } from "../time";
+import { gridPoint, SNAP_MS, snapToGrid, timedTargets } from "./drag";
 import { dispatchIntent, EVENT_CHANGE_INTENT, eventRefs } from "./intents";
 
 const RESIZE_THRESHOLD_PX = 2; // movement before a press on a handle becomes a resize
@@ -109,9 +109,10 @@ export class EventResize {
     const now = gridPoint(cal, this.client.x, this.client.y);
     const days = Math.floor(now.x / dayPx) - Math.floor(this.origin.x / dayPx);
     const grabbed = this.edge === "start" ? event.start : event.end;
-    const raw =
-      addDays(grabbed, days).valueOf() + ((now.y - this.origin.y) / hourPx) * 36e5;
-    const moving = Math.round(raw / SNAP_MS) * SNAP_MS;
+    // Wall-clock minutes, so the edge stays under the pointer on DST days. An end at 00:00
+    // sits at the bottom of the previous column; negative minutes roll back into it.
+    const minutes = snapToGrid(minutesOfDay(grabbed), now.y - this.origin.y, hourPx);
+    const moving = atLocalMinutes(grabbed, days, minutes).valueOf();
     const fixed = (this.edge === "start" ? event.end : event.start).valueOf();
     // Crossing the fixed edge inverts the event; it never collapses below one snap
     let start: number, end: number;

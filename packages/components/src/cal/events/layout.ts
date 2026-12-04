@@ -3,7 +3,7 @@ import {
   addDaysNumber,
   localZeroDate,
   oneDayMs,
-  timeToY,
+  gridY,
   utcZeroDate,
 } from "../time";
 
@@ -99,8 +99,8 @@ export function calcDayLayout(
   events.forEach((event) => {
     const startTime = event.start < clip ? clip : event.start;
     const endTime = event.end > tomorrow ? tomorrow : event.end;
-    const height = Math.max(((endTime - startTime) / 36e5) * hourHeight, 22);
-    const y = timeToY(new Date(startTime), hourHeight);
+    const y = gridY(startTime, tomorrow, hourHeight);
+    const height = Math.max(gridY(endTime, tomorrow, hourHeight) - y, 22);
     const startsToday = event.start >= clip;
     const endsToday = event.end <= tomorrow;
     const segment = nextSegment(y, height);

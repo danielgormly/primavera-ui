@@ -165,3 +165,21 @@ export function timeToY(date: Date, hourPx: number) {
   const min = (date.getMinutes() * hourPx) / 60;
   return hours + min;
 }
+
+// Grid y of a moment within the local day ending at dayEnd (the next local midnight, which
+// is the bottom of the grid). The grid is laid out in wall-clock hours, so on 23/25h DST days
+// positions follow the hour labels rather than elapsed time.
+export function gridY(time: number, dayEnd: number, hourPx: number) {
+  return time >= dayEnd ? 24 * hourPx : timeToY(new Date(time), hourPx);
+}
+
+// Wall-clock minutes past local midnight
+export function minutesOfDay(date: Date) {
+  return date.getHours() * 60 + date.getMinutes();
+}
+
+// The local date `days` after `date`, at `minutes` past its midnight on the wall clock.
+// Minutes outside 0–1440 roll into neighbouring days; times skipped by DST move forward.
+export function atLocalMinutes(date: Date, days: number, minutes: number) {
+  return new Date(date.getFullYear(), date.getMonth(), date.getDate() + days, 0, minutes);
+}
