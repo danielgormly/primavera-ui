@@ -8,6 +8,10 @@ import { eventColours } from "../src/cal/colours";
 const url = new URL(location.href);
 const eventCount = Number(url.searchParams.get("events") ?? 0);
 const seed = Number(url.searchParams.get("seed") ?? 1);
+// "all" spreads events across the palette; "graphite" previews a single-colour calendar
+const colourMode = url.searchParams.get("colours") === "graphite" ? "graphite" : "all";
+const colours = colourMode === "graphite" ? (["graphite"] as const) : eventColours;
+const pick = (c: (typeof eventColours)[number]) => (colourMode === "graphite" ? "graphite" : c);
 
 const db = new EventDB();
 const today = new Date();
@@ -20,7 +24,7 @@ db.loadEvents([
     start: new Date(today.valueOf() + 9 * 3600_000),
     end: new Date(today.valueOf() + 9.5 * 3600_000),
     allDay: false,
-    color: "blue",
+    color: pick("blue"),
   },
   {
     id: "2",
@@ -28,7 +32,7 @@ db.loadEvents([
     start: today,
     end: new Date(today.valueOf() + 2 * 86400_000),
     allDay: true,
-    color: "yellow",
+    color: pick("yellow"),
   },
   ...generateEvents(eventCount, seed),
 ]);
@@ -48,6 +52,7 @@ const params = {
   hideScrollbarX: false,
   events: eventCount,
   seed,
+  colours: colourMode as "all" | "graphite",
 };
 function applyTheme(theme: "light" | "dark") {
   params.theme = theme;
@@ -91,6 +96,12 @@ view.addButton({ title: "This week" }).on("click", () => {
 view.addButton({ title: "Today" }).on("click", () => cal.scrollTo(new Date()));
 
 const data = pane.addFolder({ title: "Data" });
+data
+  .addBinding(params, "colours", { options: { all: "all", graphite: "graphite" } })
+  .on("change", ({ value }) => {
+    url.searchParams.set("colours", value);
+    location.href = url.toString();
+  });
 data.addBinding(params, "events", { label: "random", min: 0, max: 5000, step: 50 });
 data.addBinding(params, "seed", { min: 1, max: 999, step: 1 });
 data.addButton({ title: "Regenerate (reload)" }).on("click", () => {
@@ -106,7 +117,7 @@ data.addButton({ title: "New seed" }).on("click", () => {
 // Random events spread over ±6 weeks from today; ~15% all-day
 function generateEvents(count: number, seed: number): CalendarEventConstructorProps[] {
   const rand = mulberry32(seed);
-  const colors = eventColours;
+  const colors = colours;
   const titles = ["Sync", "Review", "Lunch", "Planning", "1:1", "Focus", "Retro", "Call", "Demo"];
   const events: CalendarEventConstructorProps[] = [];
   for (let i = 0; i < count; i++) {

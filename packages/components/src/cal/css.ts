@@ -262,7 +262,6 @@ export function createCalStyleTag(instanceId: string) {
     #${instanceId} .event-title {
       word-break: break-word;
       hyphens: auto;
-      font-weight: 500;
     }
     #${instanceId} .tz-button {
       width: 100%;
@@ -407,23 +406,20 @@ export function createColoursStyleTag(
       background: var(--event-bg);
       color: var(--event-text);
     }
-    /* Pill: one step away from the event's own bg: darker on light, brighter on dark */
-    ${ev("light")} { --event-pill: oklch(from var(--event-bg) calc(l - 0.1) calc(c * 1.4) h); }
-    ${ev("dark")} { --event-pill: oklch(from var(--event-bg) calc(l + 0.1) calc(c * 1.4) h); }
+    /* Accent: the scheme's selected colour, else derived from the bg. It colours both the
+       pill and the selected bg, so selecting an event floods it with its own pill colour. */
+    ${ev("light")} { --event-accent: var(--event-selected-bg, oklch(from var(--event-bg) calc(l - 0.08) calc(c * 2.5) h)); }
+    ${ev("dark")} { --event-accent: var(--event-selected-bg, oklch(from var(--event-bg) calc(l + 0.08) calc(c * 1.5) h)); }
     /* Hover: a touch brighter. Light bgs are near white already, so they need a bigger mix to register */
     ${ev("dark", ":hover")} { background: color-mix(in oklab, var(--event-bg), white 10%); }
     ${ev("light", ":hover")} { background: color-mix(in oklab, var(--event-bg), white 45%); }
-    /* Selected: a heavier tint of the same ink; keeps the ink text unless the scheme overrides it.
+    /* Selected: keeps the ink text unless the scheme overrides it.
        Declared after :hover at equal specificity, so it wins while hovered too. */
-    ${ev("dark", ".selected")} {
-      background: var(--event-selected-bg, oklch(from var(--event-bg) calc(l + 0.08) calc(c * 1.5) h));
+    ${ev("light", ".selected")}, ${ev("dark", ".selected")} {
+      background: var(--event-accent);
       color: var(--event-selected-text, var(--event-text));
     }
-    ${ev("light", ".selected")} {
-      background: var(--event-selected-bg, oklch(from var(--event-bg) calc(l - 0.08) calc(c * 2.5) h));
-      color: var(--event-selected-text, var(--event-text));
-    }
-    /* Bar flush along the left edge */
+    /* Bar flush along the left edge; disappears into the bg when selected, as they share a colour */
     #${instanceId} .event::before, #${instanceId} .all-day-event::before {
       content: "";
       position: absolute;
@@ -431,11 +427,7 @@ export function createColoursStyleTag(
       top: 0;
       bottom: 0;
       width: 3px; /* flush; the event's rounded overflow clips its corners */
-      background: var(--event-pill);
-    }
-    /* Selected: the pill dissolves into the heavier selected bg */
-    #${instanceId} .event.selected::before, #${instanceId} .all-day-event.selected::before {
-      background: transparent;
+      background: var(--event-accent);
     }
   `;
   style.textContent = eventColoursCSS;
