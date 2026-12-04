@@ -117,9 +117,8 @@ export const darkScheme: ColourScheme = {
  *
  * Each colour starts from a real Riso drum ink (plus two stationery materials: kraft
  * board and pencil graphite). In light mode the event is a clean, bright pastel of the
- * ink (OKLCH lightness ~0.95), its text is near-black with a trace of the ink, and selecting it
- * prints a heavier tint. In dark mode the event is a soft, greyed wash of the ink (a heavier
- * wash when selected) and the text is near-white, carrying just a trace of the ink.
+ * ink (OKLCH lightness ~0.95) with black text, and selecting it prints a heavier tint. In dark
+ * mode the event is a soft, greyed wash of the ink (a heavier wash when selected) with white text.
  *
  * Values are pre-computed in OKLCH (fixed lightness per role, ink hue kept) and all
  * pass WCAG AA: text on bg is 7:1 or better (light mode is 13:1+), and the same text on the selected bg is
@@ -161,35 +160,35 @@ const ink = (
 // prettier-ignore
 {
 ink("blue", "Riso Blue #0078BF",
-  { bg: new RGBA(218, 233, 255), text: new RGBA(20, 35, 50), selected: new RGBA(170, 206, 236) },
-  { bg: new RGBA(41, 52, 61), text: new RGBA(219, 238, 255), selected: new RGBA(61, 82, 102) });
+  { bg: new RGBA(204, 209, 251), text: new RGBA(0, 0, 0), selected: new RGBA(162, 163, 234) },
+  { bg: new RGBA(41, 52, 61), text: new RGBA(255, 255, 255), selected: new RGBA(61, 82, 102) });
 ink("cornflower", "Riso Cornflower #62A8E5, the MD notebook grid-line blue",
-  { bg: new RGBA(229, 246, 255), text: new RGBA(20, 35, 50), selected: new RGBA(199, 223, 244) },
-  { bg: new RGBA(53, 62, 70), text: new RGBA(220, 238, 255), selected: new RGBA(80, 97, 113) });
+  { bg: new RGBA(229, 246, 255), text: new RGBA(0, 0, 0), selected: new RGBA(199, 223, 244) },
+  { bg: new RGBA(53, 62, 70), text: new RGBA(255, 255, 255), selected: new RGBA(80, 97, 113) });
 ink("green", "Riso Green #00A95C",
-  { bg: new RGBA(221, 255, 216), text: new RGBA(21, 38, 25), selected: new RGBA(177, 226, 188) },
-  { bg: new RGBA(46, 61, 50), text: new RGBA(221, 241, 226), selected: new RGBA(66, 94, 74) });
+  { bg: new RGBA(221, 255, 216), text: new RGBA(0, 0, 0), selected: new RGBA(177, 226, 188) },
+  { bg: new RGBA(46, 61, 50), text: new RGBA(255, 255, 255), selected: new RGBA(66, 94, 74) });
 ink("yellow", "Riso Yellow #FFE800 (30% tint: yellow vanishes at 16%)",
-  { bg: new RGBA(255, 249, 195), text: new RGBA(37, 34, 13), selected: new RGBA(255, 246, 163) },
-  { bg: new RGBA(70, 68, 52), text: new RGBA(239, 236, 214), selected: new RGBA(104, 100, 64) });
+  { bg: new RGBA(255, 249, 195), text: new RGBA(0, 0, 0), selected: new RGBA(255, 246, 163) },
+  { bg: new RGBA(70, 68, 52), text: new RGBA(255, 255, 255), selected: new RGBA(104, 100, 64) });
 ink("orange", "Riso Orange #FF6C2F",
-  { bg: new RGBA(255, 232, 215), text: new RGBA(48, 28, 21), selected: new RGBA(255, 204, 181) },
-  { bg: new RGBA(75, 55, 49), text: new RGBA(254, 229, 220), selected: new RGBA(123, 84, 70) });
+  { bg: new RGBA(255, 232, 215), text: new RGBA(0, 0, 0), selected: new RGBA(255, 204, 181) },
+  { bg: new RGBA(75, 55, 49), text: new RGBA(255, 255, 255), selected: new RGBA(123, 84, 70) });
 ink("red", "Riso Bright Red #F15060, the bookmark-ribbon red",
-  { bg: new RGBA(255, 229, 228), text: new RGBA(49, 27, 27), selected: new RGBA(255, 194, 192) },
-  { bg: new RGBA(72, 51, 51), text: new RGBA(255, 228, 227), selected: new RGBA(117, 75, 76) });
+  { bg: new RGBA(255, 229, 228), text: new RGBA(0, 0, 0), selected: new RGBA(255, 194, 192) },
+  { bg: new RGBA(72, 51, 51), text: new RGBA(255, 255, 255), selected: new RGBA(117, 75, 76) });
 // ink("pink", "Riso Fluorescent Pink #FF48B0",
-//   { bg: new RGBA(255, 235, 247), text: new RGBA(119, 33, 81), selected: new RGBA(255, 179, 215) },
-//   { bg: new RGBA(72, 36, 54), text: new RGBA(252, 227, 238), selected: new RGBA(123, 49, 88) });
+//   { bg: new RGBA(255, 235, 247), text: new RGBA(0, 0, 0), selected: new RGBA(255, 179, 215) },
+//   { bg: new RGBA(72, 36, 54), text: new RGBA(255, 255, 255), selected: new RGBA(123, 49, 88) });
 // ink("purple", "Riso Purple #765BA7",
-//   { bg: new RGBA(240, 232, 255), text: new RGBA(81, 53, 126), selected: new RGBA(190, 178, 212) },
-//   { bg: new RGBA(41, 36, 52), text: new RGBA(237, 231, 253), selected: new RGBA(70, 59, 92) });
+//   { bg: new RGBA(240, 232, 255), text: new RGBA(0, 0, 0), selected: new RGBA(190, 178, 212) },
+//   { bg: new RGBA(41, 36, 52), text: new RGBA(255, 255, 255), selected: new RGBA(70, 59, 92) });
 ink("kraft", "Kraft cover board #B8946A",
-  { bg: new RGBA(255, 239, 216), text: new RGBA(44, 31, 14), selected: new RGBA(226, 216, 203) },
-  { bg: new RGBA(64, 59, 53), text: new RGBA(249, 232, 214), selected: new RGBA(101, 91, 80) });
+  { bg: new RGBA(255, 239, 216), text: new RGBA(0, 0, 0), selected: new RGBA(226, 216, 203) },
+  { bg: new RGBA(64, 59, 53), text: new RGBA(255, 255, 255), selected: new RGBA(101, 91, 80) });
 ink("graphite", "Pencil graphite #7C7F84",
-  { bg: new RGBA(243, 243, 243), text: new RGBA(31, 34, 37), selected: new RGBA(205, 206, 205) },
-  { bg: new RGBA(53, 53, 54), text: new RGBA(232, 235, 241), selected: new RGBA(82, 82, 83) });
+  { bg: new RGBA(243, 243, 243), text: new RGBA(0, 0, 0), selected: new RGBA(205, 206, 205) },
+  { bg: new RGBA(53, 53, 54), text: new RGBA(255, 255, 255), selected: new RGBA(82, 82, 83) });
 }
 
 export const eventColours = lightEntries.map(([key]) => key);
