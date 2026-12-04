@@ -80,11 +80,17 @@ export class PrimaveraCal {
   // Interactions
   dragSelect = false;
   unsubscribeDB: () => void;
+  styleTags: HTMLStyleElement[];
+  resizeObserver?: ResizeObserver;
+  frameId: number | null = null; // rAF id of the draw loop
+  destroyed = false;
   constructor(db: EventDB) {
     this.id = `primavera-cal-${globalIndex}`;
     globalIndex++;
-    createCalStyleTag(this.id);
-    createColoursStyleTag(this.id, lightEventSchemes, darkEventSchemes);
+    this.styleTags = [
+      createCalStyleTag(this.id),
+      createColoursStyleTag(this.id, lightEventSchemes, darkEventSchemes),
+    ];
     this.transform = new CalendarTransform(this);
     this.db = db;
     this.unsubscribeDB = db.subscribe((change) => {
@@ -93,9 +99,11 @@ export class PrimaveraCal {
     });
   }
   mount = (container: HTMLDivElement) => {
+    if (this.destroyed) throw new Error("PrimaveraCal can't be mounted after cleanUp()");
     this.container = container;
     // Scrollable area
     container.id = this.id;
+    container.classList.add(this.theme);
     const scrollable = document.createElement("div");
     scrollable.className = "scrollable";
     // Scrolling content (empty)
@@ -134,12 +142,11 @@ export class PrimaveraCal {
     this.scrollChild.style.height = `${this.scrollHeight}px`; // Additional px to display 24:00
     this.resizeCal();
     this.transform.originDate = this.transform.calcOriginDate(); // TODO: Note that this is necessary
-    // TODO: Destroy
-    const resizeObserver = new ResizeObserver(() => {
+    this.resizeObserver = new ResizeObserver(() => {
       this.resized = true;
       this.act();
     });
-    resizeObserver.observe(scrollable);
+    this.resizeObserver.observe(scrollable);
     scrollable.tabIndex = 0; // focusable so arrow keys reach keyDown
     // Snap once scrolling (incl. momentum) settles; debounce where scrollend is unsupported
     const supportsScrollEnd = "onscrollend" in window;
@@ -378,8 +385,9 @@ export class PrimaveraCal {
     this.act();
   }
   changeTheme = (theme: Theme) => {
+    this.container?.classList.remove(this.theme);
     this.theme = theme;
-    if (this.container) this.container.className = theme;
+    this.container?.classList.add(theme);
     this.act();
   };
   setDaysVisible(count = 7) {
@@ -439,7 +447,8 @@ export class PrimaveraCal {
     this.coordinator.tick();
   }
   frame() {
-    requestAnimationFrame(() => {
+    if (this.destroyed) return;
+    this.frameId = requestAnimationFrame(() => {
       this.stats?.begin();
       if (performance.now() - this.lastAction < 100) {
         this.draw();
@@ -449,10 +458,29 @@ export class PrimaveraCal {
       this.stats?.end();
     });
   }
+  // Tears down everything the constructor and mount() set up: the draw loop, listeners,
+  // timers, workers, style tags and DOM. The instance can't be mounted again afterwards.
   cleanUp() {
+    if (this.destroyed) return;
+    this.destroyed = true;
+    if (this.frameId !== null) cancelAnimationFrame(this.frameId);
+    this.frameId = null;
+    this.cancelScrollAnim();
+    clearTimeout(this.snapTimeout);
+    this.snapTimeout = undefined;
+    this.resizeObserver?.disconnect();
+    this.resizeObserver = undefined;
     this.drag.end();
     this.resize.end();
-    this.create.end();
+    this.create.end(); // emits a null draft if one was open, so the consumer can close its editor
     this.unsubscribeDB();
+    this.coordinator.destroy();
+    for (const tag of this.styleTags) tag.remove();
+    this.styleTags = [];
+    this.scrollable?.remove();
+    if (this.container) {
+      this.container.classList.remove(this.theme);
+      if (this.container.id === this.id) this.container.removeAttribute("id");
+    }
   }
 }

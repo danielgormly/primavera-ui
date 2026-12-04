@@ -117,6 +117,20 @@ export class EventRenderCoordinator {
       this.workers.push(new UIWorker(i, this));
     }
   }
+  // Stops the workers (dropping any in-flight replies) and empties every queue and cache
+  destroy() {
+    for (const worker of this.workers) worker.worker.terminate();
+    this.workers = [];
+    this.idleWorkers.clear();
+    this.events = [];
+    this.work = [];
+    this.dataCache.clear();
+    this.dayVersion.clear();
+    this.layoutCache.clear();
+    this.domCache.clear();
+    this.renderedCache.clear();
+    this.allDayCache = new CacheEntry(new Map());
+  }
   addEvent(event: UIEvent) {
     this.events.push(event);
     this.cal.act();
