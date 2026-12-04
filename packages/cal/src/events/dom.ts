@@ -16,6 +16,13 @@ import { EventDrag } from "./drag";
 import { EventResize } from "./resize";
 import expandIcon from "../icons/expand.svg?raw";
 import collapseIcon from "../icons/collapse.svg?raw";
+import { EVENT_LINE_PX, EVENT_PAD_Y_PX } from "../css";
+
+// Whole text lines that fit in a timed event of the given height (at least 1)
+function eventLines(height: number) {
+  const inner = height - 2 - 2 * EVENT_PAD_Y_PX; // 1px border each side
+  return Math.max(1, Math.floor(inner / EVENT_LINE_PX));
+}
 
 function EventEl(
   layout: EventLayout,
@@ -46,7 +53,13 @@ function EventEl(
     const time = document.createElement("div");
     time.className = "event-time";
     time.innerText = getTimeRange(event.start.valueOf(), event.end.valueOf(), hour12); // TODO: Consider caching
-    div.append(title, time);
+    const text = document.createElement("div");
+    const lines = eventLines(layout.height);
+    text.className = lines === 1 ? "event-text single" : "event-text";
+    text.style.setProperty("--lines", lines.toString()); // see css.ts
+    if (lines > 1) title.style.webkitLineClamp = (lines - 1).toString();
+    text.append(title, time);
+    div.append(text);
   }
   // Grab zones along the edges this segment owns (see resize.ts)
   if (layout.startsToday) div.appendChild(ResizeHandle("start"));

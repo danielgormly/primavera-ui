@@ -1,5 +1,9 @@
 import { EventSchemes } from "./colours";
 
+// Timed event text metrics, shared with EventEl so it can work out how many whole lines fit
+export const EVENT_LINE_PX = 13;
+export const EVENT_PAD_Y_PX = 2; // top & bottom, inside the 1px border
+
 export function createCalStyleTag(instanceId: string) {
   const style = document.createElement("style");
   style.id = instanceId;
@@ -87,8 +91,9 @@ export function createCalStyleTag(instanceId: string) {
       border-radius: 4px;
       transition: background 0.05s;
       overflow: hidden;
-      padding: 0.25em;
+      padding: ${EVENT_PAD_Y_PX}px 0.25em;
       padding-left: calc(0.25em + 3px); /* clears the pill */
+      line-height: ${EVENT_LINE_PX}px;
       z-index: var(--segment, 0);
       /* Layout x/width are fractions of the day, minus a gap kept clear on its right */
       left: calc(var(--x) * (100% - var(--day-gap-right)));
@@ -259,6 +264,37 @@ export function createCalStyleTag(instanceId: string) {
       word-break: break-word;
       hyphens: auto;
       font-weight: 500;
+    }
+    /* Clipped to the whole lines that fit (--lines, set by EventEl), so no line shows cut off */
+    #${instanceId} .event-text {
+      height: calc(var(--lines) * ${EVENT_LINE_PX}px);
+      overflow: hidden;
+    }
+    /* 2+ lines: title wraps over all but the last line, leaving room for the time */
+    #${instanceId} .event-text:not(.single) .event-title {
+      display: -webkit-box;
+      -webkit-box-orient: vertical;
+      /* -webkit-line-clamp (lines - 1) is set inline by EventEl */
+      overflow: hidden;
+    }
+    #${instanceId} .event-text:not(.single) .event-time {
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    /* 1 line: title, then the time beside it only if it fits whole; otherwise the time wraps
+       onto a second line, which the clip hides */
+    #${instanceId} .event-text.single {
+      display: flex;
+      flex-wrap: wrap;
+      column-gap: 0.5em;
+      white-space: nowrap;
+    }
+    #${instanceId} .event-text.single .event-title {
+      flex: 0 1 auto;
+      min-width: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
     }
     #${instanceId} .tz-button {
       width: 100%;
