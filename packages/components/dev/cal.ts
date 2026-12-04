@@ -1,7 +1,18 @@
 import { Pane } from "tweakpane";
 import * as EssentialsPlugin from "@tweakpane/plugin-essentials";
-import { PrimaveraCal, EventDB, EVENT_CHANGE_INTENT, EVENT_DELETE_INTENT } from "../src/cal";
-import type { CalendarEventConstructorProps } from "../src/cal";
+import {
+  PrimaveraCal,
+  EventDB,
+  EVENT_CHANGE_INTENT,
+  EVENT_CREATE_INTENT,
+  EVENT_DELETE_INTENT,
+  DRAFT_CHANGE_EVENT,
+} from "../src/cal";
+import type {
+  CalendarEventConstructorProps,
+  DraftChangeDetail,
+  EventCreateIntentDetail,
+} from "../src/cal";
 import { eventColours } from "../src/cal/colours";
 
 // Generated event count and seed live in the URL so a reload reproduces the same data
@@ -51,7 +62,59 @@ cal.container!.addEventListener(EVENT_CHANGE_INTENT, (e) => {
     for (const { id, patch } of e.detail.changes) db.update(id, patch);
   });
 });
+cal.container!.addEventListener(EVENT_CREATE_INTENT, (e) => {
+  const { start, end, allDay, title } = (e as CustomEvent<EventCreateIntentDetail>).detail;
+  db.upsert({ id: crypto.randomUUID(), title: title ?? "", start, end, allDay, color: pick("blue") });
+});
+draftEditor();
 (window as any).db = db; // poke at live updates from the console
+
+// Floating title input beside a new event draft. Typing anything keeps the draft: Enter or
+// clicking away creates it. Escape, or leaving it empty, discards it.
+function draftEditor() {
+  const input = document.createElement("input");
+  input.placeholder = "New event";
+  input.style.cssText =
+    "position:fixed;z-index:1000;display:none;width:180px;padding:6px 8px;font:13px system-ui;" +
+    "border:1px solid #3b82f6;border-radius:6px;box-shadow:0 4px 12px rgb(0 0 0 / 0.25);" +
+    "background:var(--draft-bg,#fff);color:inherit;outline:none;";
+  document.body.appendChild(input);
+  const place = () => {
+    const rect = cal.create.rect();
+    if (!rect) return;
+    // Beside the draft's first day, flipping left near the right edge; kept on screen
+    const right = rect.right + 8 + 180 > innerWidth;
+    input.style.left = `${right ? rect.left - 188 : rect.right + 8}px`;
+    input.style.top = `${Math.min(Math.max(rect.top, 8), innerHeight - 40)}px`;
+  };
+  const close = (commit: boolean) => {
+    if (input.style.display === "none") return;
+    input.style.display = "none"; // before commit/discard: they re-emit a null draft
+    const title = input.value.trim();
+    input.value = "";
+    if (commit && title) cal.create.commit({ title });
+    else cal.create.discard();
+  };
+  cal.container!.addEventListener(DRAFT_CHANGE_EVENT, (e) => {
+    const { draft } = (e as CustomEvent<DraftChangeDetail>).detail;
+    if (!draft) {
+      input.style.display = "none";
+      input.value = "";
+      return;
+    }
+    input.style.background = params.theme === "dark" ? "#1a1a1a" : "#fff";
+    input.style.display = "block";
+    place();
+    input.focus();
+  });
+  cal.scrollable!.addEventListener("scroll", place);
+  addEventListener("resize", place);
+  input.addEventListener("keydown", (e) => {
+    if (e.key === "Enter") close(true);
+    if (e.key === "Escape") close(false);
+  });
+  input.addEventListener("blur", () => close(true));
+}
 
 // The cal only picks up its colours once a theme is set; follow the page theme like the docs demo
 const root = document.documentElement;

@@ -54,3 +54,24 @@ model above on each device:
 
 Because the stored value is floating, each device rebuilds its own local midnight and
 "Dec 4" stays Dec 4 everywhere.
+
+## Creating events
+
+Events are drafted from empty space, then committed or discarded by the consumer.
+
+- **Tap** on the time grid drafts the 15-minute slot under the pointer (wall clock). Tap on
+  the all-day row drafts that whole day.
+- **Drag** stretches the draft from the pressed slot to the slot under the pointer, either
+  direction, across days if needed. Timed drafts are capped just under 24 hours (like resize).
+  All-day drafts span whole days. A drag starts after 4px of travel and clears the selection.
+- A tap while events are selected, or while a draft is open, only dismisses those. Stray
+  clicks never draft an event. A drag always drafts.
+- Modifier presses (shift, cmd, ctrl, alt) are left for selection.
+- On release the draft stays highlighted and `cal-draft-change` fires with
+  `{ draft: { start, end, allDay } }`. `cal.create.rect()` gives the highlight's client rect
+  for placing an editor beside it.
+- `cal.create.commit({ title?, color? })` dispatches `cal-event-create` with the draft's
+  times plus those fields, and clears the draft. `cal.create.discard()` drops it. Either
+  fires `cal-draft-change` with `{ draft: null }`.
+- Escape mid-drag cancels. Escape with a draft open (focus on the calendar) discards it.
+  Pressing an event (select, drag, resize) discards it.

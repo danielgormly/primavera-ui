@@ -15,11 +15,14 @@ export interface EventRef {
   source?: string;
 }
 
-// A new event proposed by the user; the consumer assigns the id (and source)
+// A new event proposed by the user (a committed draft, see create.ts); the consumer
+// assigns the id (and source). Title and colour are whatever the consumer passed to commit().
 export interface EventCreateIntentDetail {
   start: Date;
   end: Date;
   allDay: boolean;
+  title?: string;
+  color?: string;
 }
 
 export interface EventChangeIntentDetail {

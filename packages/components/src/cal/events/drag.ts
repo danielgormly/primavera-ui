@@ -96,7 +96,7 @@ export function timedTargets(cal: PrimaveraCal, start: Date, end: Date) {
 export class EventDrag {
   cal: PrimaveraCal;
   ids = new Set<string>(); // events being dragged (empty when idle)
-  private pending: {
+  pending: {
     id: string;
     x: number;
     y: number;

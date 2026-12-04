@@ -22,6 +22,7 @@ import { AllDayEvents } from "./events/all-day";
 import { EventSelection } from "./events/selection";
 import { EventDrag } from "./events/drag";
 import { EventResize } from "./events/resize";
+import { EventCreate } from "./events/create";
 import {
   dispatchIntent,
   EVENT_DELETE_INTENT,
@@ -77,6 +78,7 @@ export class PrimaveraCal {
   selection = new EventSelection(this);
   drag = new EventDrag(this);
   resize = new EventResize(this);
+  create = new EventCreate(this);
   stats?: { begin: () => void; end: () => void };
   // Interactions
   dragSelect = false;
@@ -272,6 +274,10 @@ export class PrimaveraCal {
     this.animateScrollToDay(day);
   };
   keyDown(event: KeyboardEvent) {
+    if (event.key === "Escape" && this.create.draft) {
+      this.create.discard();
+      return;
+    }
     if (event.key === "Escape" && this.selection.ids.size) {
       this.selection.clear();
       return;
@@ -317,8 +323,8 @@ export class PrimaveraCal {
   }
   // Click selects an event; shift/cmd/ctrl-click adds or removes it. Clicking empty grid clears.
   click(event: MouseEvent) {
-    if (this.drag.suppressClick || this.resize.suppressClick) {
-      this.drag.suppressClick = this.resize.suppressClick = false;
+    if (this.drag.suppressClick || this.resize.suppressClick || this.create.suppressClick) {
+      this.drag.suppressClick = this.resize.suppressClick = this.create.suppressClick = false;
       return;
     }
     const target = event.target as Element | null;
@@ -338,8 +344,11 @@ export class PrimaveraCal {
     }
   }
   mouseDown(event: MouseEvent) {
-    // Edge handles resize; anywhere else on an event drags it
-    if (!this.resize.mouseDown(event)) this.drag.mouseDown(event);
+    // Edge handles resize; anywhere else on an event drags it; empty space drafts a new event
+    if (this.resize.mouseDown(event)) return this.create.discard();
+    if (this.create.mouseDown(event)) return;
+    this.drag.mouseDown(event);
+    if (this.drag.pending) this.create.discard();
     // TODO: This may have to go in interactions/ui-objects - or just check if we've hit something
     if (event.shiftKey) {
       // TODO: Start drag select
@@ -347,10 +356,6 @@ export class PrimaveraCal {
       // we need to place an origin for the selection box, after a few px movement we can start a 1x1 outlined box
       // and update with each frame from origin
       // add a mouse up event here too (or maybe it's just active all the time) and kill the dragSelect when finished
-    }
-    if (!event.shiftKey) {
-      // && no event
-      // TODO: Regular drag (drag time slot)
     }
     if (!event.shiftKey) {
       // && event!
@@ -422,6 +427,7 @@ export class PrimaveraCal {
     if (this.resized) {
       this.resizeCal();
       this.coordinator.resize();
+      this.create.render(); // dayPx changed
     }
     this.transform.updateClipspace();
     this.coordinator.tick();
@@ -440,6 +446,7 @@ export class PrimaveraCal {
   cleanUp() {
     this.drag.end();
     this.resize.end();
+    this.create.end();
     this.unsubscribeDB();
   }
 }

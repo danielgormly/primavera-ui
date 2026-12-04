@@ -438,6 +438,21 @@ export function createCalStyleTag(instanceId: string) {
       height: 24px;
       border-radius: 3px;
     }
+    /* New event draft (see events/create.ts) */
+    #${instanceId}.creating-events, #${instanceId}.creating-events * {
+      cursor: default !important;
+      user-select: none;
+    }
+    #${instanceId} .draft-target {
+      background: rgb(59 130 246 / 0.15);
+      overflow: hidden;
+    }
+    #${instanceId} .draft-time {
+      padding: 2px 4px;
+      font-size: 11px;
+      color: #3b82f6;
+      white-space: nowrap;
+    }
   `;
   document.head.appendChild(style);
   return style;

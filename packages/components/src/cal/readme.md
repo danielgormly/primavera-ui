@@ -17,8 +17,8 @@ DOM-backed vanilla JS calendar. Currently monthly view only.
 - [] Dragging 24hr events start/finish
 - [] Click event to select / bring to front
 - [] Drag and drop calendar events
-- [] tap to highlight neat 15min interval (to create new event)
-- [] drag to highlight new area (15min factor) (to create new event)
+- [x] tap to highlight neat 15min interval (to create new event)
+- [x] drag to highlight new area (15min factor) (to create new event)
 - [] Click/drag to shorten/lengthen event each direction
 - [] Click/Context click consumer events
 - [] Drag (+ shift) on blank area to multiselect
