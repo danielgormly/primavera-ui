@@ -3,6 +3,7 @@ import { CalendarEvent } from "../model";
 import {
   getDateUTC,
   getTime,
+  getTimeRange,
   getTimeZoneName,
   isTodayUTC,
   isWeekend,
@@ -10,6 +11,7 @@ import {
 import { AllDayEvents } from "./all-day";
 import { DayLayout, EventLayout } from "./layout";
 import { EventSelection } from "./selection";
+import { EventDrag } from "./drag";
 import expandIcon from "../icons/expand.svg?raw";
 import collapseIcon from "../icons/collapse.svg?raw";
 
@@ -17,10 +19,12 @@ function EventEl(
   layout: EventLayout,
   event: CalendarEvent,
   selected: boolean,
+  dragging: boolean,
 ) {
   const div = document.createElement("div");
   div.classList.add("event", `col_${event.color}`);
   if (selected) div.classList.add("selected");
+  if (dragging) div.classList.add("dragging");
   div.dataset.eventId = event.id;
   div.style.top = `${layout.y}px`;
   div.style.setProperty("--x", layout.x.toString()); // left/width, see css.ts
@@ -36,7 +40,7 @@ function EventEl(
     title.innerText = event.title;
     const time = document.createElement("div");
     time.className = "event-time";
-    time.innerText = getTime(event.start.valueOf()); // TODO: Consider caching
+    time.innerText = getTimeRange(event.start.valueOf(), event.end.valueOf()); // TODO: Consider caching
     div.append(title, time);
   }
   return div;
@@ -133,13 +137,16 @@ export function renderDayLayout(
   layout: DayLayout,
   data: Map<string, CalendarEvent>,
   selection: EventSelection,
+  drag: EventDrag,
 ) {
   // Create events
   const events: HTMLDivElement[] = [];
   layout.map.forEach((eventLayout) => {
     const event = data.get(eventLayout.id);
     if (event) {
-      events.push(EventEl(eventLayout, event, selection.has(event.id)));
+      events.push(
+        EventEl(eventLayout, event, selection.has(event.id), drag.has(event.id)),
+      );
     } else {
       console.warn(`Event ${eventLayout.id} not found in data cache`);
     }

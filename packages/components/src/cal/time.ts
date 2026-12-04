@@ -141,6 +141,11 @@ export function getTime(dateNum: number) {
   return `${date.getHours().toString().padStart(2, "0")}:${date.getMinutes().toString().padStart(2, "0")}`;
 }
 
+// "08:00–10:00" (en dash)
+export function getTimeRange(start: number, end: number) {
+  return `${getTime(start)}–${getTime(end)}`;
+}
+
 // Short name of the local time zone at the given moment e.g. "AEST"
 // (locales without an abbreviation for the zone get an offset e.g. "GMT+10")
 export function getTimeZoneName(date: Date = new Date()) {

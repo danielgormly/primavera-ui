@@ -20,6 +20,7 @@ import {
 } from "./events/dom";
 import { AllDayEvents } from "./events/all-day";
 import { EventSelection } from "./events/selection";
+import { EventDrag } from "./events/drag";
 import {
   dispatchIntent,
   EVENT_DELETE_INTENT,
@@ -73,6 +74,7 @@ export class PrimaveraCal {
   hover: [number, number] | null = null; // relative date, time 0-24
   coordinator = new EventRenderCoordinator(this);
   selection = new EventSelection(this);
+  drag = new EventDrag(this);
   stats?: { begin: () => void; end: () => void };
   // Interactions
   dragSelect = false;
@@ -313,6 +315,10 @@ export class PrimaveraCal {
   }
   // Click selects an event; shift/cmd/ctrl-click adds or removes it. Clicking empty grid clears.
   click(event: MouseEvent) {
+    if (this.drag.suppressClick) {
+      this.drag.suppressClick = false;
+      return;
+    }
     const target = event.target as Element | null;
     if (!target) return;
     const additive = event.shiftKey || event.metaKey || event.ctrlKey;
@@ -330,6 +336,7 @@ export class PrimaveraCal {
     }
   }
   mouseDown(event: MouseEvent) {
+    this.drag.mouseDown(event);
     // TODO: This may have to go in interactions/ui-objects - or just check if we've hit something
     if (event.shiftKey) {
       // TODO: Start drag select
@@ -428,6 +435,7 @@ export class PrimaveraCal {
     });
   }
   cleanUp() {
+    this.drag.end();
     this.unsubscribeDB();
   }
 }

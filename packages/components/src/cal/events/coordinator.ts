@@ -241,6 +241,7 @@ export class EventRenderCoordinator {
         layout.layout,
         data.data,
         this.cal.selection,
+        this.cal.drag,
       );
       this.renderedCache.set(dateVal, version);
     }

@@ -368,6 +368,55 @@ export function createCalStyleTag(instanceId: string) {
     #${instanceId} .cal-header-col {
       position: absolute;
     }
+    /* Event drag (see events/drag.ts) */
+    #${instanceId}.dragging-events, #${instanceId}.dragging-events * {
+      cursor: grabbing !important;
+    }
+    #${instanceId} .event.dragging, #${instanceId} .all-day-event.dragging {
+      opacity: 0.5;
+    }
+    #${instanceId} .drag-preview {
+      position: absolute;
+      top: 0;
+      left: 0;
+      z-index: 100;
+      pointer-events: none;
+    }
+    #${instanceId} .drag-preview .drag-card {
+      position: absolute;
+      box-shadow: 0 4px 12px rgb(0 0 0 / 0.25);
+    }
+    #${instanceId} .drag-targets {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 100%;
+      transform: translateY(calc(26px * (var(--rows) + 1)));
+      z-index: 3;
+      pointer-events: none;
+    }
+    #${instanceId} .all-day-drag-targets {
+      position: absolute;
+      top: 25px;
+      left: 0;
+      width: 100%;
+      z-index: 11;
+      pointer-events: none;
+    }
+    #${instanceId} .drag-target {
+      position: absolute;
+      top: 0;
+      left: 0;
+      box-sizing: border-box;
+      border: 2px solid #3b82f6;
+      border-radius: 4px;
+    }
+    #${instanceId} .all-day-drag-target {
+      top: 1px;
+      left: 1px;
+      height: 24px;
+      border-radius: 3px;
+    }
   `;
   document.head.appendChild(style);
   return style;

@@ -1,6 +1,6 @@
 import { Pane } from "tweakpane";
 import * as EssentialsPlugin from "@tweakpane/plugin-essentials";
-import { PrimaveraCal, EventDB, EVENT_DELETE_INTENT } from "../src/cal";
+import { PrimaveraCal, EventDB, EVENT_CHANGE_INTENT, EVENT_DELETE_INTENT } from "../src/cal";
 import type { CalendarEventConstructorProps } from "../src/cal";
 import { eventColours } from "../src/cal/colours";
 
@@ -45,6 +45,11 @@ cal.mount(document.getElementById("cal")! as HTMLDivElement);
 // Stands in for the app's store: intents are applied and flow back into the db
 cal.container!.addEventListener(EVENT_DELETE_INTENT, (e) => {
   db.delete(e.detail.events.map((ref) => ref.id));
+});
+cal.container!.addEventListener(EVENT_CHANGE_INTENT, (e) => {
+  db.batch(() => {
+    for (const { id, patch } of e.detail.changes) db.update(id, patch);
+  });
 });
 (window as any).db = db; // poke at live updates from the console
 
