@@ -10,9 +10,9 @@ npm install @primavera-ui/components
 
 ### Component sizes
 <pre>
-dist/otp.js    11.74 kB │ gzip:  3.07 kB
-dist/dnd.js    45.49 kB │ gzip: 10.41 kB
-dist/cal.js    38.37 kB │ gzip: 10.70 kB
+dist/otp.js    9.70 kB │ gzip:  2.76 kB
+dist/dnd.js   49.16 kB │ gzip: 11.94 kB
+dist/cal.js   75.30 kB │ gzip: 19.85 kB
 </pre>
 
 ### Features:

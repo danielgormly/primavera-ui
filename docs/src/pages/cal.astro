@@ -144,9 +144,10 @@ cal.mount(document.getElementById("cal-demo"));`} lang="js" />
 
   const container = document.getElementById("cal-demo") as HTMLDivElement;
 
-  let cal: PrimaveraCal;
+  let cal: PrimaveraCal | undefined; // assigned by the buildCal call below
 
   function buildCal(timedCount: number, allDayCount: number, daysVisible: number) {
+    cal?.cleanUp(); // stops the previous instance's workers, listeners and style tags
     container.innerHTML = "";
     nextId = 0;
     const db = new EventDB();
@@ -170,7 +171,7 @@ cal.mount(document.getElementById("cal-demo"));`} lang="js" />
 
   daysVisibleSlider.addEventListener("input", () => {
     daysVisibleDisplay.textContent = daysVisibleSlider.value;
-    cal.setDaysVisible(Number(daysVisibleSlider.value));
+    cal!.setDaysVisible(Number(daysVisibleSlider.value));
   });
 
   let rebuildTimer: ReturnType<typeof setTimeout>;
@@ -196,7 +197,7 @@ cal.mount(document.getElementById("cal-demo"));`} lang="js" />
   });
 
   document.getElementById("today-btn")!.addEventListener("click", () => {
-    cal.scrollTo(new Date());
+    cal!.scrollTo(new Date());
   });
 
   document.getElementById("reset-btn")!.addEventListener("click", () => {
@@ -210,7 +211,7 @@ cal.mount(document.getElementById("cal-demo"));`} lang="js" />
   });
 
   const observer = new MutationObserver(() => {
-    cal.changeTheme(document.documentElement.getAttribute("data-theme") === "dark" ? "dark" : "light");
+    cal!.changeTheme(document.documentElement.getAttribute("data-theme") === "dark" ? "dark" : "light");
   });
   observer.observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
 </script>
