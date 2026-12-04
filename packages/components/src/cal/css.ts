@@ -406,9 +406,10 @@ export function createColoursStyleTag(
     #${instanceId} .event, #${instanceId} .all-day-event {
       background: var(--event-bg);
       color: var(--event-text);
-      /* Pill: one step darker than the event's own bg */
-      --event-pill: oklch(from var(--event-bg) calc(l - 0.1) calc(c * 1.4) h);
     }
+    /* Pill: one step away from the event's own bg: darker on light, brighter on dark */
+    ${ev("light")} { --event-pill: oklch(from var(--event-bg) calc(l - 0.1) calc(c * 1.4) h); }
+    ${ev("dark")} { --event-pill: oklch(from var(--event-bg) calc(l + 0.1) calc(c * 1.4) h); }
     /* Hover: a touch brighter. Light bgs are near white already, so they need a bigger mix to register */
     ${ev("dark", ":hover")} { background: color-mix(in oklab, var(--event-bg), white 10%); }
     ${ev("light", ":hover")} { background: color-mix(in oklab, var(--event-bg), white 45%); }
