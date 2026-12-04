@@ -10,13 +10,6 @@ export interface CalendarEventConstructorProps {
   color: string;
 }
 
-export interface EventSignalProps {
-  id: string;
-  title: string;
-  start: Date;
-  end: Date;
-}
-
 let idx = 0; // TODO: better id func
 
 // Fields that can be patched via EventDB.update
@@ -43,12 +36,8 @@ export class CalendarEvent {
       props.end ||
       new Date(new Date().setMinutes(new Date().getMinutes() + 15));
   }
-  serialise(): any | undefined {
-    return undefined;
-  }
   toJSON() {
     return {
-      ...(this.serialise && this.serialise()),
       id: this.id,
       source: this.source,
       title: this.title,

@@ -65,15 +65,12 @@ export class PrimaveraCal {
   TIME_FONT_SIZE = 11;
   lastAction: number = performance.now();
   autoscrolling = false;
-  firstRender: number | null = null; // Used to fade in first events
-  nearestDayX = 0;
   snapTarget: number | null = null; // day (x index) a keyboard scroll is heading to
   snapTimeout?: ReturnType<typeof setTimeout>;
   scrollDir = 0; // sign of the last horizontal scroll movement
   scrollAnim: number | null = null; // rAF id of an in-flight snap/arrow key scroll
   touching = false;
   // current scene objects
-  hover: [number, number] | null = null; // relative date, time 0-24
   coordinator = new EventRenderCoordinator(this);
   selection = new EventSelection(this);
   drag = new EventDrag(this);
@@ -386,7 +383,6 @@ export class PrimaveraCal {
     this.act();
   };
   setDaysVisible(count = 7) {
-    this.nearestDayX = this.transform.getNearestDay();
     if (count > 100) {
       console.warn(`Count cannot be greater than 100, count=${count}`);
       return;
@@ -416,11 +412,6 @@ export class PrimaveraCal {
     return this.transform.hourPx * 24;
   }
   act = () => (this.lastAction = performance.now());
-  // TODO: Redo
-  // goToDate = (date: Date = new Date(getStartOfWeekUTC(new Date()))) => {
-  //   console.log("go to date");
-  //   // this.transform.originDate = date.valueOf();
-  // };
   resizeCal = () => {
     // Taking initial scroll position into account
     if (!this.scrollable || !this.scrollChild) return;

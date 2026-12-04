@@ -22,47 +22,6 @@ export class RGBA {
   }
 
   /**
-   * Creates an RGB instance from an array
-   * @param rgb RGB values as [r, g, b] or [r, g, b, a]
-   * @returns A new RGB instance
-   */
-  static fromArray(
-    rgb: [number, number, number] | [number, number, number, number],
-  ): RGBA {
-    return rgb.length === 3
-      ? new RGBA(rgb[0], rgb[1], rgb[2])
-      : new RGBA(rgb[0], rgb[1], rgb[2], rgb[3]);
-  }
-
-  /**
-   * Linear interpolation between two colors
-   * @param color1 The start color
-   * @param color2 The end color
-   * @param t The interpolation factor (0-1)
-   * @returns A new interpolated RGB color
-   */
-  static tween(color1: RGBA, color2: RGBA, t: number): RGBA {
-    // Ensure t is between 0 and 1
-    t = Math.max(0, Math.min(1, t));
-
-    return new RGBA(
-      color1.r + (color2.r - color1.r) * t,
-      color1.g + (color2.g - color1.g) * t,
-      color1.b + (color2.b - color1.b) * t,
-      color1.a + (color2.a - color1.a) * t,
-    );
-  }
-
-  /**
-   * Boosts the RGB components by the specified amount
-   * @param amount The amount to boost each RGB component by (default = 5)
-   * @returns A new RGBA with boosted components
-   */
-  highlight(amount: number = 15): RGBA {
-    return new RGBA(this.r + amount, this.g + amount, this.b + amount, this.a);
-  }
-
-  /**
    * Converts to CSS color string
    * @returns CSS color string in format 'rgba(r, g, b, a)'
    */
@@ -71,14 +30,6 @@ export class RGBA {
       this._str = `rgba(${this.r}, ${this.g}, ${this.b}, ${this.a})`;
     }
     return this._str;
-  }
-
-  /**
-   * Converts to array format
-   * @returns RGBA values as [r, g, b, a]
-   */
-  toArray(): [number, number, number, number] {
-    return [this.r, this.g, this.b, this.a];
   }
 }
 

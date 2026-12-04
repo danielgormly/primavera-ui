@@ -11,11 +11,6 @@ export const getStartOfWeekUTC = (date: Date) => {
   return utcZeroDate(getStartOfWeek(date)).valueOf();
 };
 
-// Warning: this is the UTC date midnight (i.e. the 0th millisecond of the day, of the UTC moment of the day)
-export function utcMidnight(date: Date) {
-  return Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate());
-}
-
 export function utcZeroDate(date: Date) {
   return new Date(
     Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()),
@@ -118,14 +113,6 @@ export class DayRange {
   }
 }
 
-export function localMidnight(date: Date) {
-  const newDate = new Date(date.getFullYear(), date.getMonth(), date.getDate());
-  newDate.setMilliseconds(0);
-  newDate.setMinutes(0);
-  newDate.setHours(0);
-  return newDate.valueOf();
-}
-
 export function addDays(date: Date, i: number) {
   const next = new Date(date);
   next.setDate(next.getDate() + i);
@@ -173,11 +160,6 @@ export function getTimeZoneName(date: Date = new Date()) {
     .formatToParts(date)
     .find((part) => part.type === "timeZoneName");
   return part?.value ?? "";
-}
-
-export function ddmm(dateNum: number) {
-  const date = new Date(dateNum);
-  return `${date.getDate().toString().padStart(2, "0")}/${(date.getMonth() + 1).toString().padStart(2, "0")}`;
 }
 
 export function timeToY(date: Date, hourPx: number) {

@@ -15,11 +15,5 @@
     "jsxImportSource": "@solidjs/web"
   },
   "include": ["src"],
-  "exclude": [
-    "src/cal/test",
-    "src/cal/solid.tsx",
-    "src/cal/time.spec.ts",
-    "src/cal/vite.config.ts",
-    "src/cal/vite.build.ts"
-  ]
+  "exclude": ["src/cal/time.spec.ts"]
 }

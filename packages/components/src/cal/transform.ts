@@ -9,8 +9,6 @@ export class CalendarTransform {
   // Start dimensions
   hourPx = 50; // 1 hour grid height
   dayPx = 100; // 1 day grid width
-  headerHeight = 50; // aka header height
-  allDayRowHeight = 50;
   margin = 10;
   timeColWidth = 50;
   // End dimensions
@@ -19,12 +17,8 @@ export class CalendarTransform {
   originDate: number = 0; // day at x = 0
   scrollChildWidth = 0;
   // Cached items that depend on offset/dayPx
-  startPx: number = 0; // startPx of currently visible date range
   range: DayRange = new DayRange(new Date(startOfWeekUTC), 10).buffer(2); // range in view
   dates: Date[] = []; // TODO: Should be more of a cache based on range!
-  firstHour: number = 0;
-  firstHourPx: number = 0;
-  clipspace: [number, number] | null = null;
   constructor(cal: PrimaveraCal) {
     this.cal = cal;
   }
@@ -37,25 +31,6 @@ export class CalendarTransform {
       Math.floor((0.5 * this.scrollChildWidth) / this.dayPx) * 864e5
     );
   }
-  get hourViewBuffer() {
-    // Hours visible outside view in each direction (-/+)
-    return this.hourPx * 2;
-  }
-  // TODO: Remove
-  calcVisibleHours() {
-    const minYClip = this.offset[1] - this.hourViewBuffer;
-    const r = minYClip % this.hourPx;
-    const firstHourPx = this.hourPx - r; // The first hour position within clip space
-    const firstHour = (minYClip + firstHourPx) / this.hourPx;
-    this.firstHour = firstHour;
-    this.firstHourPx = firstHourPx - this.hourViewBuffer;
-    return [firstHour, firstHourPx - this.hourViewBuffer];
-  }
-  // TODO: Remove
-  hoursVisible(viewportHeight: number) {
-    return Math.floor((viewportHeight + this.hourViewBuffer * 2) / this.hourPx);
-  }
-
   getNearestDay() {
     return Math.round((this.offset[0] + this.timeColWidth) / this.dayPx);
   }
@@ -70,7 +45,6 @@ export class CalendarTransform {
   updateClipspace() {
     const start = this.offset[0] - (this.offset[0] % this.dayPx); // nearest start
     const startDayInt = start / this.dayPx - 5;
-    this.clipspace = [start, startDayInt];
     const startDayVal = this.originDate + startDayInt * 864e5;
     this.dates = getDateArray(startDayVal, this.daysVisible + 10);
     this.range = new DayRange(this.dates[0], this.daysVisible + 10);
@@ -80,19 +54,6 @@ export class CalendarTransform {
     const hours = date.getHours() * this.hourPx;
     const min = (date.getMinutes() * this.hourPx) / 60;
     return hours + min;
-  }
-  xStart(x: number) {
-    const r = (x % this.gridOffset[0]) + this.offset[0];
-    return x - r;
-  }
-  yToTime(y: number) {
-    return (y + this.offset[1] - this.gridOffset[1]) / this.hourPx;
-  }
-  xToDay(x: number) {
-    return Math.floor((x - this.gridOffset[0] + this.offset[0]) / this.dayPx);
-  }
-  get gridOffset() {
-    return [50, this.headerHeight + this.allDayRowHeight];
   }
   // TODO: Expects UTC date (validate?)
   dateToX(date: number) {
