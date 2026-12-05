@@ -1,6 +1,6 @@
 {
   "name": "@primavera-ui/cal",
-  "version": "0.0.2",
+  "version": "0.0.3",
   "description": "DOM-backed vanilla JS week calendar with virtualised events",
   "license": "MIT",
   "author": "Daniel Gormly",
