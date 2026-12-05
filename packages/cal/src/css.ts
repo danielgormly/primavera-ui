@@ -436,10 +436,10 @@ export function createCalStyleTag(instanceId: string) {
       margin-top: calc(26px * (var(--rows) + 1));
       transition: 0.2s margin-top;
     }
-    /* Today's now line: a 2px bar over the full-width 1px marker, with a small dot centred on
-       each of the column's dividers, all centred on the marker. Drawn by the day itself at
+    /* Today's now line: a 2px bar over the full-width 1px marker, with a short vertical tick
+       centred on each of the column's dividers, all centred on the marker. Drawn by the day itself at
        --now-y (set by NowMarker), above its events. Today sits above its sibling days so the
-       dots' outer halves aren't painted over by the neighbouring columns. */
+       ticks' outer halves aren't painted over by the neighbouring columns. */
     #${instanceId} .day.today {
       z-index: 1;
     }
@@ -461,15 +461,19 @@ export function createCalStyleTag(instanceId: string) {
       background: #ff8a8a;
     }
     #${instanceId} .day.today::before {
-      /* Overhangs so each 6px dot centres on a 1px divider: the previous day's sits just left of
+      /* Overhangs so each 2px tick centres on a 1px divider: the previous day's sits just left of
          the column (centre -0.5px), this day's is its own last px (centre 100% - 0.5px) */
-      left: -3.5px;
-      right: -2.5px;
-      height: 6px;
-      --_dot: #ff8a8a 2.5px, transparent 3px;
+      left: -1.5px;
+      right: -0.5px;
+      height: 8px;
+      --_tick: linear-gradient(#ff8a8a, #ff8a8a);
       background:
-        radial-gradient(circle at 3px 50%, var(--_dot)),
-        radial-gradient(circle at calc(100% - 3px) 50%, var(--_dot));
+        var(--_tick) left / 2px 100% no-repeat,
+        var(--_tick) right / 2px 100% no-repeat;
+    }
+    #${instanceId}.now-hidden .now-marker,
+    #${instanceId}.now-hidden .now-label {
+      display: none;
     }
     #${instanceId} .now-label {
       position: absolute;

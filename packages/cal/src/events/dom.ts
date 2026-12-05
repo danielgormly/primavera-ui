@@ -8,6 +8,7 @@ import {
   getTimeZoneName,
   isTodayUTC,
   isWeekend,
+  utcZeroDate,
 } from "../time";
 import { AllDayEvents } from "./all-day";
 import { DayLayout, EventLayout } from "./layout";
@@ -245,12 +246,12 @@ export function TimesEl(cal: PrimaveraCal) {
   return labels;
 }
 
-// TODO: Only display now marker when view has current date
+// Hidden (container gets .now-hidden) while today's column is scrolled fully out of view
 export class NowMarker {
   cal: PrimaveraCal;
   label: HTMLDivElement;
   marker: HTMLDivElement;
-  lastKey = ""; // minute + hourPx last rendered; skips DOM writes when unchanged
+  lastKey = ""; // minute + hourPx + visibility last rendered; skips DOM writes when unchanged
   constructor(cal: PrimaveraCal) {
     this.cal = cal;
     const label = document.createElement("div");
@@ -267,9 +268,11 @@ export class NowMarker {
     const now = new Date();
     const time = getTime(now.valueOf(), this.cal.hour12);
     const { hourPx } = this.cal.transform;
-    const key = `${time}_${hourPx}`;
+    const visible = this.todayInView(now);
+    const key = `${time}_${hourPx}_${visible}`;
     if (key === this.lastKey) return;
     this.lastKey = key;
+    this.cal.container?.classList.toggle("now-hidden", !visible);
     this.label.innerText = time;
     const y = this.cal.transform.timeToY(now);
     this.label.style.top = `${y}px`;
@@ -284,7 +287,17 @@ export class NowMarker {
       const el = hourLabels[i] as HTMLElement;
       const labelY = (i + 1) * hourPx;
       el.style.visibility =
-        Math.abs(labelY - y) < this.cal.TIME_FONT_SIZE ? "hidden" : "";
+        visible && Math.abs(labelY - y) < this.cal.TIME_FONT_SIZE ? "hidden" : "";
     }
+  }
+  // Whether any part of today's column overlaps the viewport (right of the time column)
+  todayInView(now: Date) {
+    const { scrollable } = this.cal;
+    if (!scrollable) return true;
+    const { dayPx, timeColWidth } = this.cal.transform;
+    const x = this.cal.transform.dateToX(utcZeroDate(now).valueOf());
+    const left = scrollable.scrollLeft + timeColWidth;
+    const right = scrollable.scrollLeft + scrollable.clientWidth;
+    return x + dayPx > left && x < right;
   }
 }
