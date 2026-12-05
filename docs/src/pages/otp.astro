@@ -3,17 +3,11 @@ import Layout from "../layouts/Layout.astro";
 import { Code } from "astro-expressive-code/components";
 ---
 
-<Layout title="OTP Input">
+<Layout pkg="otp" title="OTP Input">
   <h1>One-Time Password Input</h1>
-  <p>See <a href="https://github.com/danielgormly/primavera-ui/blob/main/packages/components/src/otp/spec.md">spec</a>.</p>
+  <p>See <a href="https://github.com/danielgormly/primavera-ui/blob/main/packages/otp/src/spec.md">spec</a>.</p>
 
-  <div slot="sidebar">
-    <h3>Style</h3>
-    <button data-style="seamless" class="active">Seamless</button>
-    <button data-style="boxed">Boxed</button>
-    <hr>
-    <button id="reset-btn">Reset</button>
-  </div>
+  <div slot="sidebar" id="pane"></div>
 
   <div class="demo" data-style="seamless">
     <primavera-otp autofocus>
@@ -127,20 +121,17 @@ import { Code } from "astro-expressive-code/components";
 
 <script>
   import { register } from "@primavera-ui/otp";
+  import { createPane } from "../lib/pane";
   register();
 
   const demo = document.querySelector(".demo")!;
-  const buttons = document.querySelectorAll<HTMLButtonElement>(".sidebar button[data-style]");
+  const params = { style: "seamless" };
 
-  buttons.forEach((btn) => {
-    btn.addEventListener("click", () => {
-      buttons.forEach((b) => b.classList.remove("active"));
-      btn.classList.add("active");
-      demo.setAttribute("data-style", btn.dataset.style!);
-    });
-  });
-
-  document.getElementById("reset-btn")!.addEventListener("click", () => {
+  const pane = createPane();
+  pane
+    .addBinding(params, "style", { options: { seamless: "seamless", boxed: "boxed" } })
+    .on("change", ({ value }) => demo.setAttribute("data-style", value));
+  pane.addButton({ title: "Clear" }).on("click", () => {
     demo.querySelectorAll<HTMLInputElement>("input").forEach((input) => {
       input.value = "";
     });

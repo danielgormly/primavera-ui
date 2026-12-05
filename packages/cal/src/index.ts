@@ -4,6 +4,7 @@ export {
   type CalendarEventConstructorProps,
   type CalendarEventPatch,
 } from "./model";
+export { eventColours } from "./colours";
 export { EventDB, type EventDBChange, type EventDBListener } from "./state";
 export {
   EVENT_CREATE_INTENT,

@@ -3,7 +3,6 @@
 Primavera is an experimental UI library using a combination of markdown spec, llm coding & handwriting.
 
 ### NPM
-Each component is its own package:
 ```bash
 npm install @primavera-ui/cal   # week calendar
 npm install @primavera-ui/dnd   # drag-and-drop list (+ @primavera-ui/dnd/solid)

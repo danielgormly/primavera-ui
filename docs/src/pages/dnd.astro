@@ -3,23 +3,15 @@ import Layout from "../layouts/Layout.astro";
 import { Code } from "astro-expressive-code/components";
 ---
 
-<Layout title="Drag & Drop List">
+<Layout pkg="dnd" title="Drag & Drop List">
   <h1>Drag & Drop List</h1>
-  <p>Virtualized, multi-select drag-and-drop list. Try clicking, shift-clicking, dragging, and using keyboard shortcuts. See <a href="https://github.com/danielgormly/primavera-ui/blob/main/packages/components/src/dnd/spec.md">spec</a>. Not currently touch friendly. WIP not for use yet.</p>
+  <p>Virtualized, multi-select drag-and-drop list. Try clicking, shift-clicking, dragging, and using keyboard shortcuts. See <a href="https://github.com/danielgormly/primavera-ui/blob/main/packages/dnd/src/spec.md">spec</a>. Not currently touch friendly. WIP not for use yet.</p>
 
   <div class="demo">
     <primavera-dnd id="dnd-demo" item-height="40" drag-type="overlay" confine-autoscroll="false" autofocus></primavera-dnd>
   </div>
 
-  <div slot="sidebar">
-    <h3>Settings</h3>
-    <label>Confine autoscroll <input type="checkbox" class="toggle" id="confine-toggle"></label>
-    <label>Items <span id="item-count-display">50</span></label>
-    <input type="range" id="item-count" min="0" max="10000" value="50" step="1">
-    <label>Placeholder colour <input type="color" id="placeholder-color" value="#feda7c"></label>
-    <hr>
-    <button id="reset-btn">Reset</button>
-  </div>
+  <div slot="sidebar" id="pane"></div>
 
   <h2>Interactions</h2>
   <table>
@@ -175,6 +167,7 @@ el.setRenderer(renderer);`} lang="js" />
 
 <script>
   import { register, DndSource } from "@primavera-ui/dnd";
+  import { createPane } from "../lib/pane";
   register();
 
   type Item = { key: string; label: string };
@@ -258,29 +251,6 @@ el.setRenderer(renderer);`} lang="js" />
   (el as any).setSource(source);
   (el as any).setRenderer(renderer);
 
-  // Set default placeholder colour
-  el.style.setProperty("--dnd-placeholder-color", "rgba(254, 218, 124, 0.2)");
-
-  // Controls
-  document.getElementById("placeholder-color")!.addEventListener("input", (e) => {
-    const hex = (e.target as HTMLInputElement).value;
-    // Convert hex to rgba with 20% opacity
-    const r = parseInt(hex.slice(1, 3), 16);
-    const g = parseInt(hex.slice(3, 5), 16);
-    const b = parseInt(hex.slice(5, 7), 16);
-    el.style.setProperty("--dnd-placeholder-color", `rgba(${r}, ${g}, ${b}, 0.2)`);
-  });
-
-  document.getElementById("confine-toggle")!.addEventListener("change", (e) => {
-    const checked = (e.target as HTMLInputElement).checked;
-    el.setAttribute("confine-autoscroll", String(checked));
-  });
-
-  // Item count slider
-  const itemCountSlider = document.getElementById("item-count") as HTMLInputElement;
-  const itemCountDisplay = document.getElementById("item-count-display")!;
-  let debounceTimer: ReturnType<typeof setTimeout>;
-
   function resetToCount(count: number) {
     items.length = 0;
     keyIndex.clear();
@@ -292,23 +262,29 @@ el.setRenderer(renderer);`} lang="js" />
     source.syncOrder();
   }
 
-  itemCountSlider.addEventListener("input", () => {
-    itemCountDisplay.textContent = itemCountSlider.value;
-    clearTimeout(debounceTimer);
-    debounceTimer = setTimeout(() => {
-      resetToCount(Number(itemCountSlider.value));
-    }, 300);
-  });
+  // Controls
+  const defaults = { confineAutoscroll: false, items: 50, placeholder: "#feda7c" };
+  const params = { ...defaults };
+  const applyPlaceholder = (hex: string) => {
+    // 20% opacity over the list
+    el.style.setProperty("--dnd-placeholder-color", `color-mix(in srgb, ${hex} 20%, transparent)`);
+  };
+  applyPlaceholder(params.placeholder);
 
-  document.getElementById("reset-btn")!.addEventListener("click", () => {
-    const count = Number(itemCountSlider.value);
-    items.length = 0;
-    keyIndex.clear();
-    nextId = 1;
-    for (let i = 0; i < count; i++) addItem();
-    const txnId = source.apply([{ type: "reset", keys: items.map((i) => i.key) }]);
-    source._commitUI(txnId);
-    source._commitState(txnId);
-    source.syncOrder();
+  const pane = createPane();
+  pane
+    .addBinding(params, "confineAutoscroll", { label: "confine autoscroll" })
+    .on("change", ({ value }) => el.setAttribute("confine-autoscroll", String(value)));
+  let debounceTimer: ReturnType<typeof setTimeout>;
+  pane.addBinding(params, "items", { min: 0, max: 10000, step: 1 }).on("change", ({ value }) => {
+    clearTimeout(debounceTimer);
+    debounceTimer = setTimeout(() => resetToCount(value), 300);
+  });
+  pane
+    .addBinding(params, "placeholder", { view: "color" })
+    .on("change", ({ value }) => applyPlaceholder(value));
+  pane.addButton({ title: "Reset" }).on("click", () => {
+    Object.assign(params, defaults);
+    pane.refresh(); // fires change for each binding: re-applies attributes and item count
   });
 </script>

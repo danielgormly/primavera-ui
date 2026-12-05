@@ -1,9 +1,16 @@
 ---
+import prodyFont from '../fonts/Prody-Medium.woff2';
+import calPkg from '../../../packages/cal/package.json';
+import dndPkg from '../../../packages/dnd/package.json';
+import otpPkg from '../../../packages/otp/package.json';
+
+const packages = { cal: calPkg, dnd: dndPkg, otp: otpPkg };
 interface Props {
   title: string;
+  pkg?: keyof typeof packages; // shows that package's name and version in the nav
 }
-import prodyFont from '../fonts/Prody-Medium.woff2';
-const { title } = Astro.props;
+const { title, pkg } = Astro.props;
+const pkgInfo = pkg && packages[pkg];
 const pathname = Astro.url.pathname;
 ---
 
@@ -41,7 +48,7 @@ const pathname = Astro.url.pathname;
       <a href={`${import.meta.env.BASE_URL}/otp`} class:list={["nav-link", { active: pathname.startsWith(`${import.meta.env.BASE_URL}/otp`) }]}>OTP</a>
       <a href={`${import.meta.env.BASE_URL}/dnd`} class:list={["nav-link", { active: pathname.startsWith(`${import.meta.env.BASE_URL}/dnd`) }]}>DnD</a>
       <a href={`${import.meta.env.BASE_URL}/cal`} class:list={["nav-link", { active: pathname.startsWith(`${import.meta.env.BASE_URL}/cal`) }]}>Cal</a>
-      <div class="nav-link push-right">v0.0.1</div>
+      <a href={pkgInfo ? `https://www.npmjs.com/package/${pkgInfo.name}` : undefined} class="nav-link push-right" target="_blank" rel="noopener noreferrer">{pkgInfo && `${pkgInfo.name} v${pkgInfo.version}`}</a>
       <a href="https://github.com/danielgormly/primavera-ui" class="nav-link" target="_blank" rel="noopener noreferrer" aria-label="GitHub repository">GitHub</a>
       <button id="theme-toggle" aria-label="Toggle theme"></button>
     </nav>
@@ -123,15 +130,13 @@ const pathname = Astro.url.pathname;
   }
 
   .sidebar {
-    width: 14rem;
+    width: 16rem;
     flex-shrink: 0;
     position: sticky;
     top: 2rem;
     align-self: flex-start;
-    font-size: 0.8125rem;
-    padding: 1em;
-    border-radius: 0.5em;
-    box-shadow: 0 0 0 1px color-mix(in oklab, #0000330f, #f0f0f3 25%), 0 12px 60px #00000026, 0 12px 32px -16px #0009321f;
+    max-height: calc(100vh - 4rem);
+    overflow-y: auto;
   }
 
   @media (max-width: 768px) {
@@ -146,106 +151,29 @@ const pathname = Astro.url.pathname;
     }
   }
 
-  .sidebar:empty {
-    display: none;
-  }
-
-  .sidebar h3 {
-    font-size: 0.6875rem;
-    text-transform: uppercase;
-    letter-spacing: 0.05em;
-    color: #999;
-    margin: 0 0 0.5rem;
-  }
-
-  .sidebar label {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    padding: 0.25rem 0;
-    cursor: pointer;
-  }
-
-  .sidebar .toggle {
-    appearance: none;
-    width: 2rem;
-    height: 1rem;
-    background: #ccc;
-    border-radius: 0.5rem;
-    position: relative;
-    cursor: pointer;
-    border: none;
-    outline: none;
-    flex-shrink: 0;
-  }
-
-  .sidebar .toggle::after {
-    content: "";
-    position: absolute;
-    width: 0.75rem;
-    height: 0.75rem;
-    background: white;
-    border-radius: 50%;
-    top: 0.125rem;
-    left: 0.125rem;
-    transition: transform 0.15s;
-  }
-
-  .sidebar .toggle:checked {
-    background: #3b82f6;
-  }
-
-  .sidebar .toggle:checked::after {
-    transform: translateX(1rem);
-  }
-
-  html[data-theme="dark"] .sidebar .toggle {
-    background: #555;
-  }
-
-  html[data-theme="dark"] .sidebar .toggle:checked {
-    background: #3b82f6;
-  }
-
-  .sidebar button {
-    width: 100%;
-    padding: 0.375rem 0.5rem;
-    border: 1px solid #e5e5e5;
-    border-radius: 0.25rem;
-    background: white;
-    cursor: pointer;
-    font-size: 0.8125rem;
-    font-family: inherit;
-    color: inherit;
-    margin-bottom: 0.25rem;
-  }
-
-  .sidebar button:hover {
-    background: #f5f5f5;
-  }
-
-  html[data-theme="dark"] .sidebar button {
-    background: #2a2a2a;
-    border-color: #444;
-  }
-
-  html[data-theme="dark"] .sidebar button:hover {
-    background: #333;
-  }
-
-  .sidebar hr {
-    border: none;
-    border-top: 1px solid #e5e5e5;
-    margin: 1rem 0;
-  }
-
-  html[data-theme="dark"] .sidebar hr {
-    border-top-color: #333;
-  }
-
-  .sidebar input[type="range"] {
-    width: 100%;
-    margin: 0.25rem 0 0.5rem;
+  /* Tweakpane (src/lib/pane.ts): its default theme is dark; this is its light theme */
+  html:not([data-theme="dark"]) .sidebar {
+    --tp-base-background-color: hsla(230, 5%, 90%, 1);
+    --tp-base-shadow-color: hsla(0, 0%, 0%, 0.1);
+    --tp-button-background-color: hsla(230, 7%, 75%, 1);
+    --tp-button-background-color-active: hsla(230, 7%, 60%, 1);
+    --tp-button-background-color-focus: hsla(230, 7%, 65%, 1);
+    --tp-button-background-color-hover: hsla(230, 7%, 70%, 1);
+    --tp-button-foreground-color: hsla(230, 10%, 30%, 1);
+    --tp-container-background-color: hsla(230, 15%, 30%, 0.2);
+    --tp-container-background-color-active: hsla(230, 15%, 30%, 0.32);
+    --tp-container-background-color-focus: hsla(230, 15%, 30%, 0.28);
+    --tp-container-background-color-hover: hsla(230, 15%, 30%, 0.24);
+    --tp-container-foreground-color: hsla(230, 10%, 30%, 1);
+    --tp-groove-foreground-color: hsla(230, 15%, 30%, 0.1);
+    --tp-input-background-color: hsla(230, 15%, 30%, 0.1);
+    --tp-input-background-color-active: hsla(230, 15%, 30%, 0.22);
+    --tp-input-background-color-focus: hsla(230, 15%, 30%, 0.18);
+    --tp-input-background-color-hover: hsla(230, 15%, 30%, 0.14);
+    --tp-input-foreground-color: hsla(230, 10%, 30%, 1);
+    --tp-label-foreground-color: hsla(230, 10%, 30%, 0.7);
+    --tp-monitor-background-color: hsla(230, 15%, 30%, 0.1);
+    --tp-monitor-foreground-color: hsla(230, 10%, 30%, 0.5);
   }
 </style>
 

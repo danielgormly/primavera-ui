@@ -15,6 +15,9 @@
     "astro": "7.4.14"
   },
   "devDependencies": {
-    "astro-expressive-code": "^0.44.4"
+    "@tweakpane/core": "^2",
+    "@tweakpane/plugin-essentials": "^0.2.1",
+    "astro-expressive-code": "^0.44.4",
+    "tweakpane": "^4.0.5"
   }
 }
