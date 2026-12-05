@@ -1,7 +1,7 @@
 {
   "name": "@primavera-ui/dnd",
   "version": "0.0.3",
-  "description": "Virtualised drag-and-drop list with multi-selection, as a web component or SolidJS component",
+  "description": "Virtualised drag-and-drop list with multi-selection, as a web component or Solid 2.x component",
   "license": "MIT",
   "author": "Daniel Gormly",
   "homepage": "https://danielgormly.github.io/primavera-ui/dnd",

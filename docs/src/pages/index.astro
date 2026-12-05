@@ -1,14 +1,36 @@
 ---
 import Layout from '../layouts/Layout.astro';
+import PkgVersion from '../components/PkgVersion.astro';
 import { Content as Readme } from '../../../readme.md';
 ---
 <Layout title="Introduction">
   <div class="readme">
     <Readme />
   </div>
+  <h3>Packages</h3>
+  <ul class="packages">
+    <li><a href={`${import.meta.env.BASE_URL}/cal`}>Cal</a> <PkgVersion pkg="cal" /></li>
+    <li><a href={`${import.meta.env.BASE_URL}/dnd`}>DnD</a> <PkgVersion pkg="dnd" /></li>
+    <li><a href={`${import.meta.env.BASE_URL}/otp`}>OTP</a> <PkgVersion pkg="otp" /></li>
+  </ul>
 </Layout>
 
 <style is:global>
+  .packages {
+    list-style: none;
+    padding: 0;
+  }
+  .packages li {
+    display: flex;
+    gap: 1rem;
+    align-items: baseline;
+    margin-bottom: 0.5rem;
+  }
+  .packages li > a:first-child {
+    width: 3rem;
+    color: inherit;
+    font-weight: 500;
+  }
   .readme {
     max-width: 40rem;
   }

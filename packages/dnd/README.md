@@ -1,6 +1,6 @@
 # @primavera-ui/dnd
 
-Virtualised drag-and-drop list with multi-selection, keyboard support and optimistic updates. Ships as a native web component, plus an optional SolidJS component.
+Virtualised drag-and-drop list with multi-selection, keyboard support and optimistic updates. Ships as a native web component, plus an optional Solid 2.x component.
 
 [Docs & demo](https://danielgormly.github.io/primavera-ui/dnd)
 
@@ -37,7 +37,7 @@ el.setRenderer({
 });
 ```
 
-## SolidJS
+## Solid 2.x
 
 ```js
 import { Dnd } from "@primavera-ui/dnd/solid";

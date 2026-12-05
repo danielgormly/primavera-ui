@@ -1,10 +1,12 @@
 ---
 import Layout from "../layouts/Layout.astro";
+import PkgVersion from "../components/PkgVersion.astro";
 import { Code } from "astro-expressive-code/components";
 ---
 
-<Layout pkg="otp" title="OTP Input">
+<Layout title="OTP Input">
   <h1>One-Time Password Input</h1>
+  <PkgVersion pkg="otp" />
   <p>See <a href="https://github.com/danielgormly/primavera-ui/blob/main/packages/otp/src/spec.md">spec</a>.</p>
 
   <div slot="sidebar" id="pane"></div>

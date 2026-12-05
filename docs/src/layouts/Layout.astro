@@ -1,16 +1,9 @@
 ---
 import prodyFont from '../fonts/Prody-Medium.woff2';
-import calPkg from '../../../packages/cal/package.json';
-import dndPkg from '../../../packages/dnd/package.json';
-import otpPkg from '../../../packages/otp/package.json';
-
-const packages = { cal: calPkg, dnd: dndPkg, otp: otpPkg };
 interface Props {
   title: string;
-  pkg?: keyof typeof packages; // shows that package's name and version in the nav
 }
-const { title, pkg } = Astro.props;
-const pkgInfo = pkg && packages[pkg];
+const { title } = Astro.props;
 const pathname = Astro.url.pathname;
 ---
 
@@ -48,8 +41,7 @@ const pathname = Astro.url.pathname;
       <a href={`${import.meta.env.BASE_URL}/otp`} class:list={["nav-link", { active: pathname.startsWith(`${import.meta.env.BASE_URL}/otp`) }]}>OTP</a>
       <a href={`${import.meta.env.BASE_URL}/dnd`} class:list={["nav-link", { active: pathname.startsWith(`${import.meta.env.BASE_URL}/dnd`) }]}>DnD</a>
       <a href={`${import.meta.env.BASE_URL}/cal`} class:list={["nav-link", { active: pathname.startsWith(`${import.meta.env.BASE_URL}/cal`) }]}>Cal</a>
-      <a href={pkgInfo ? `https://www.npmjs.com/package/${pkgInfo.name}` : undefined} class="nav-link push-right" target="_blank" rel="noopener noreferrer">{pkgInfo && `${pkgInfo.name} v${pkgInfo.version}`}</a>
-      <a href="https://github.com/danielgormly/primavera-ui" class="nav-link" target="_blank" rel="noopener noreferrer" aria-label="GitHub repository">GitHub</a>
+      <a href="https://github.com/danielgormly/primavera-ui" class="nav-link push-right" target="_blank" rel="noopener noreferrer" aria-label="GitHub repository">GitHub</a>
       <button id="theme-toggle" aria-label="Toggle theme"></button>
     </nav>
     <main>
@@ -75,7 +67,7 @@ const pathname = Astro.url.pathname;
   body {
     font-family: "PingFang HK", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol";
     margin: 0;
-    background: #fafafa;
+    background: #fff;
     color: #111;
   }
 

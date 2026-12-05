@@ -1,0 +1,33 @@
+---
+// A package's npm name and current version, read from its package.json at build time
+import calPkg from "../../../packages/cal/package.json";
+import dndPkg from "../../../packages/dnd/package.json";
+import otpPkg from "../../../packages/otp/package.json";
+
+const packages = { cal: calPkg, dnd: dndPkg, otp: otpPkg };
+interface Props {
+  pkg: keyof typeof packages;
+}
+const { name, version } = packages[Astro.props.pkg];
+---
+
+<a class="pkg-version" href={`https://www.npmjs.com/package/${name}`} target="_blank" rel="noopener noreferrer">
+  <code>{name}</code> <span>v{version}</span>
+</a>
+
+<style>
+  .pkg-version {
+    display: inline-flex;
+    gap: 0.5em;
+    align-items: baseline;
+    font-size: 0.875rem;
+    color: #666;
+    text-decoration: none;
+  }
+  .pkg-version:hover code {
+    text-decoration: underline;
+  }
+  :global(html[data-theme="dark"]) .pkg-version {
+    color: #999;
+  }
+</style>

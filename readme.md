@@ -5,7 +5,7 @@ Primavera is an experimental UI library using a combination of markdown spec, ll
 ### NPM
 ```bash
 npm install @primavera-ui/cal   # week calendar
-npm install @primavera-ui/dnd   # drag-and-drop list (+ @primavera-ui/dnd/solid)
+npm install @primavera-ui/dnd   # drag-and-drop list (+ @primavera-ui/dnd/solid for Solid 2.x)
 npm install @primavera-ui/otp   # one-time-password input
 ```
 
@@ -30,7 +30,7 @@ npm install @primavera-ui/otp   # one-time-password input
 ### Roadmap:
 - Touch controls in dnd list
 - Show second dnd list in demo
-- Wrappers for front-end frameworks (React, SolidJS, Svelte)
+- Solid 2.x wrappers for the other components
 
 ### Support me
 I am improving & making more of these components as well as other open source projects. If you find these useful or want to see more, your support is appreciated. Please see my other work & posts at [danielgormly.com](https://danielgormly.com).

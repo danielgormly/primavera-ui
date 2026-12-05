@@ -46,7 +46,7 @@ Vite library mode, ESM only:
 |---|---|---|
 | `@primavera-ui/cal` | `packages/cal/src/index.ts` | `PrimaveraCal`, `EventDB`, intent/event types |
 | `@primavera-ui/dnd` | `packages/dnd/src/index.ts` | `register()` → `<primavera-dnd>`, `DndSource` |
-| `@primavera-ui/dnd/solid` | `packages/dnd/src/solid/index.ts` | `<Dnd>` SolidJS component |
+| `@primavera-ui/dnd/solid` | `packages/dnd/src/solid/index.ts` | `<Dnd>` Solid 2.x component |
 | `@primavera-ui/otp` | `packages/otp/src/index.ts` | `register()` → `<primavera-otp>`, `<primavera-otp-input>` |
 
 Custom-element packages expose a `register()` function that defines the elements; nothing registers on import (`sideEffects: false`).

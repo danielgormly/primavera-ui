@@ -1,10 +1,12 @@
 ---
 import Layout from "../layouts/Layout.astro";
+import PkgVersion from "../components/PkgVersion.astro";
 import { Code } from "astro-expressive-code/components";
 ---
 
-<Layout pkg="dnd" title="Drag & Drop List">
+<Layout title="Drag & Drop List">
   <h1>Drag & Drop List</h1>
+  <PkgVersion pkg="dnd" />
   <p>Virtualized, multi-select drag-and-drop list. Try clicking, shift-clicking, dragging, and using keyboard shortcuts. See <a href="https://github.com/danielgormly/primavera-ui/blob/main/packages/dnd/src/spec.md">spec</a>. Not currently touch friendly. WIP not for use yet.</p>
 
   <div class="demo">
