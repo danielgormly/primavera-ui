@@ -10,10 +10,6 @@ export function createCalStyleTag(instanceId: string) {
   const style = document.createElement("style");
   style.id = instanceId;
   style.textContent = `
-    :root {
-      --black: #121212;
-      --white: #ffffff;
-    }
     #${instanceId} {
       position: relative;
       display: flex;
@@ -26,13 +22,21 @@ export function createCalStyleTag(instanceId: string) {
       user-select: none;
       -webkit-user-select: none;
     }
+    /* Background: set --cal-bg on the container (or any ancestor) to override the theme default.
+       It must be opaque: sticky headers and the time column fill with it to occlude events
+       scrolling beneath them, and event borders use it to cut a gap between overlapping events.
+       --cal-weekend-bg likewise overrides the weekend shade, which is derived from the bg. */
     #${instanceId}.light {
+      --_bg: var(--cal-bg, #ffffff);
+      --_weekend-bg: var(--cal-weekend-bg, color-mix(in oklab, var(--_bg), black 1.5%));
       color: #5c5c5c;
-      background: var(--white);
+      background: var(--_bg);
     }
     #${instanceId}.dark {
+      --_bg: var(--cal-bg, #121212);
+      --_weekend-bg: var(--cal-weekend-bg, color-mix(in oklab, var(--_bg), black 17%));
       color: #a0a0a0;
-      background: var(--black);
+      background: var(--_bg);
     }
     #${instanceId} {
       --day-gap-right: 8px;
@@ -78,17 +82,9 @@ export function createCalStyleTag(instanceId: string) {
       position: absolute;
       height: 100%;
     }
-    #${instanceId}.light .day.weekend {
-      background-color: #fbfbfb;
-    }
-    #${instanceId}.dark .day.weekend {
-      background-color: #0f0f0f;
-    }
-    #${instanceId}.light .cal-header-col.weekend .all-day {
-      background-color: #fbfbfb;
-    }
-    #${instanceId}.dark .cal-header-col.weekend .all-day {
-      background-color: #0f0f0f;
+    #${instanceId} .day.weekend,
+    #${instanceId} .cal-header-col.weekend .all-day {
+      background-color: var(--_weekend-bg);
     }
     #${instanceId} .event {
       box-sizing: border-box;
@@ -111,11 +107,8 @@ export function createCalStyleTag(instanceId: string) {
     #${instanceId} .event.selected {
       z-index: calc(var(--segment, 0) + 10000);
     }
-    #${instanceId}.dark .event {
-      border: 1px solid var(--black);
-    }
-    #${instanceId}.light .event {
-      border: 1px solid var(--white);
+    #${instanceId} .event {
+      border: 1px solid var(--_bg);
     }
     #${instanceId} .day-header {
       position: sticky;
@@ -129,13 +122,13 @@ export function createCalStyleTag(instanceId: string) {
       transition: 0.2s height;
     }
     #${instanceId}.light .all-day {
-      background: var(--white);
+      background: var(--_bg);
       border-top: 1px solid #f0f0f0;
       border-right: 1px solid #f0f0f0;
       border-bottom: 2px solid #f0f0f0;
     }
     #${instanceId}.dark .all-day {
-        background: var(--black);
+        background: var(--_bg);
         border-top: 1px solid #1e1e1e;
         border-right: 1px solid #1e1e1e;
         border-bottom: 2px solid #1e1e1e;
@@ -220,18 +213,18 @@ export function createCalStyleTag(instanceId: string) {
       border-right: 1px solid #2a2a2a;
     }
     #${instanceId}.light .time-label-col {
-      background: var(--white);
+      background: var(--_bg);
       border-right: 1px solid #ebebeb;
     }
     #${instanceId}.dark .time-label-col {
-      background: var(--black);
+      background: var(--_bg);
       border-right: 1px solid #2a2a2a;
     }
     #${instanceId}.light .date-label {
-      background: var(--white);
+      background: var(--_bg);
     }
     #${instanceId}.dark .date-label {
-      background: var(--black);
+      background: var(--_bg);
     }
     #${instanceId} .top-left-anchor {
       top: 0;
@@ -255,10 +248,10 @@ export function createCalStyleTag(instanceId: string) {
       width: 1px;
     }
     #${instanceId}.light .top-left-anchor {
-      background: var(--white);
+      background: var(--_bg);
     }
     #${instanceId}.dark .top-left-anchor {
-      background: var(--black);
+      background: var(--_bg);
     }
     #${instanceId}.light .top-left-anchor::after {
       background: #f0f0f0;
