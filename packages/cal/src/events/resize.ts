@@ -8,6 +8,7 @@ import {
   oneDayMs,
   utcZeroDate,
 } from "../time";
+import { EdgeScroll } from "./autoscroll";
 import { gridPoint, SNAP_MS, snapToGrid, timedTargets } from "./drag";
 import { dispatchIntent, EVENT_CHANGE_INTENT, eventRefs } from "./intents";
 
@@ -57,8 +58,10 @@ export class EventResize {
   private range = { start: 0, end: 0 }; // proposed start/end, ms
   private targets?: HTMLDivElement;
   suppressClick = false; // the click that ends a resize shouldn't change the selection
+  private edgeScroll: EdgeScroll;
   constructor(cal: PrimaveraCal) {
     this.cal = cal;
+    this.edgeScroll = new EdgeScroll(cal);
   }
   get active() {
     return this.id !== null;
@@ -96,7 +99,10 @@ export class EventResize {
       }
       this.start();
     }
-    if (this.active) this.update();
+    if (this.active) {
+      this.edgeScroll.move(event.clientX, event.clientY);
+      this.update();
+    }
   };
   private onUp = () => {
     if (this.active) {
@@ -142,6 +148,7 @@ export class EventResize {
     cal.container.classList.add(this.row ? "resizing-days" : "resizing-events");
     window.addEventListener("keydown", this.onKeyDown, true);
     cal.scrollable?.addEventListener("scroll", this.onScroll);
+    this.edgeScroll.start(pending.x, pending.y, !this.row);
   }
   private update() {
     const { cal, event } = this;
@@ -233,6 +240,7 @@ export class EventResize {
     window.removeEventListener("mouseup", this.onUp);
     window.removeEventListener("keydown", this.onKeyDown, true);
     this.cal.scrollable?.removeEventListener("scroll", this.onScroll);
+    this.edgeScroll.stop();
     if (!this.active) return;
     // Put back the original times; an applied change re-renders with the new ones
     const event = this.cal.db.get(this.id!);

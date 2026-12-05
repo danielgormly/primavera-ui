@@ -540,11 +540,19 @@ export function createCalStyleTag(instanceId: string) {
     #${instanceId}.resizing-days, #${instanceId}.resizing-days * {
       cursor: ew-resize !important;
     }
+    /* A manual popover in the top layer (see EventDrag.buildPreview); resets the UA popover box */
     #${instanceId} .drag-preview {
-      position: absolute;
-      top: 0;
-      left: 0;
-      z-index: 100;
+      position: fixed;
+      inset: 0 auto auto 0;
+      width: 0;
+      height: 0;
+      margin: 0;
+      padding: 0;
+      border: 0;
+      background: none;
+      color: inherit;
+      overflow: visible;
+      z-index: var(--primavera-cal-drag-z-index, 9999);
       pointer-events: none;
     }
     #${instanceId} .drag-preview .drag-card {

@@ -8,6 +8,7 @@ import {
   oneDayMs,
   utcZeroDate,
 } from "../time";
+import { EdgeScroll } from "./autoscroll";
 import { dispatchIntent, EVENT_CHANGE_INTENT, eventRefs } from "./intents";
 
 const DRAG_THRESHOLD_PX = 4; // movement before a press on an event becomes a drag
@@ -115,9 +116,11 @@ export class EventDrag {
   private cardTimes: { id: string; el: HTMLElement }[] = []; // preview time labels, kept on the drop time
   private gridTargets?: HTMLDivElement;
   private allDayTargets?: HTMLDivElement;
+  private edgeScroll: EdgeScroll;
   suppressClick = false; // the click that ends a drag shouldn't change the selection
   constructor(cal: PrimaveraCal) {
     this.cal = cal;
+    this.edgeScroll = new EdgeScroll(cal);
   }
   get active() {
     return this.ids.size > 0;
@@ -153,7 +156,10 @@ export class EventDrag {
       }
       this.start();
     }
-    if (this.active) this.update();
+    if (this.active) {
+      this.edgeScroll.move(event.clientX, event.clientY);
+      this.update();
+    }
   };
   private onUp = () => {
     if (this.active) {
@@ -217,6 +223,8 @@ export class EventDrag {
     cal.container.classList.add("dragging-events");
     window.addEventListener("keydown", this.onKeyDown, true);
     cal.scrollable?.addEventListener("scroll", this.onScroll);
+    // Whole days only from the all-day row, so no vertical scrolling there
+    this.edgeScroll.start(pending.x, pending.y, !this.fromAllDayRow);
   }
   // A copy of the grabbed element on top, with copies of up to STACK_MAX more events beneath
   private buildPreview(grabbedEl: HTMLElement, rect: DOMRect) {
@@ -251,17 +259,21 @@ export class EventDrag {
       cards.push(card);
     }
     preview.append(...cards);
+    // Shown in the top layer, above everything on the page whatever its z-index, while staying
+    // in the calendar's DOM so its styles and CSS vars still apply. Without popover support
+    // it's position: fixed at --primavera-cal-drag-z-index (css.ts).
+    preview.popover = "manual";
     container.appendChild(preview);
+    if (typeof preview.showPopover === "function") preview.showPopover();
     this.preview = preview;
   }
   private update() {
     const { cal, grabbed } = this;
     if (!grabbed || !cal.container) return;
-    // Preview follows the pointer, holding the grab point
-    const containerRect = cal.container.getBoundingClientRect();
-    this.preview!.style.transform = `translate(${
-      this.client.x - containerRect.left - this.grabOffset.x
-    }px, ${this.client.y - containerRect.top - this.grabOffset.y}px)`;
+    // Preview follows the pointer, holding the grab point (it's fixed to the viewport)
+    this.preview!.style.transform = `translate(${this.client.x - this.grabOffset.x}px, ${
+      this.client.y - this.grabOffset.y
+    }px)`;
     // Delta from day columns crossed and, for timed grabs, the snapped vertical travel
     const { dayPx, hourPx } = cal.transform;
     const now = gridPoint(this.cal, this.client.x, this.client.y);
@@ -328,6 +340,7 @@ export class EventDrag {
     window.removeEventListener("mouseup", this.onUp);
     window.removeEventListener("keydown", this.onKeyDown, true);
     this.cal.scrollable?.removeEventListener("scroll", this.onScroll);
+    this.edgeScroll.stop();
     if (!this.active) return;
     this.preview?.remove();
     this.gridTargets?.remove();

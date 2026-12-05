@@ -1,5 +1,6 @@
 import { PrimaveraCal } from "../cal";
 import { addDays, atLocalMinutes, getTimeRange, oneDayMs } from "../time";
+import { EdgeScroll } from "./autoscroll";
 import { gridPoint, SNAP_MIN, SNAP_MS, timedTargets } from "./drag";
 import {
   dispatchIntent,
@@ -63,8 +64,10 @@ export class EventCreate {
   private gridLayer?: HTMLDivElement;
   private allDayLayer?: HTMLDivElement;
   suppressClick = false; // the click that ends a drag shouldn't change the selection
+  private edgeScroll: EdgeScroll;
   constructor(cal: PrimaveraCal) {
     this.cal = cal;
+    this.edgeScroll = new EdgeScroll(cal);
   }
   get active() {
     return this.dragging;
@@ -101,7 +104,10 @@ export class EventCreate {
       }
       this.begin();
     }
-    if (this.dragging) this.update();
+    if (this.dragging) {
+      this.edgeScroll.move(event.clientX, event.clientY);
+      this.update();
+    }
   };
   private onUp = () => {
     const pending = this.pending;
@@ -149,6 +155,7 @@ export class EventCreate {
     this.cal.container?.classList.add("creating-events");
     window.addEventListener("keydown", this.onKeyDown, true);
     this.cal.scrollable?.addEventListener("scroll", this.onScroll);
+    this.edgeScroll.start(pending.x, pending.y, pending.area === "grid");
   }
   // The slot (time grid) or day (all-day row) under a client point, as ms
   private slotAt(clientX: number, clientY: number) {
@@ -270,6 +277,7 @@ export class EventCreate {
     window.removeEventListener("mouseup", this.onUp);
     window.removeEventListener("keydown", this.onKeyDown, true);
     this.cal.scrollable?.removeEventListener("scroll", this.onScroll);
+    this.edgeScroll.stop();
   }
   // Tears down an armed or active create and any open draft
   end() {
