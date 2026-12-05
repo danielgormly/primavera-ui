@@ -110,6 +110,7 @@ export function DayEl(cal: PrimaveraCal, date: number, xPos: number) {
   dayEl.style.transform = `translate(${xPos}px)`;
   dayEl.style.width = `${cal.transform.dayPx}px`;
   if (weekend) dayEl.classList.add("weekend");
+  if (isTodayUTC(jsDate)) dayEl.classList.add("today");
   // Event container
   const dayEventsEl = document.createElement("div");
   dayEventsEl.className = "day-events";
@@ -273,6 +274,7 @@ export class NowMarker {
     const y = this.cal.transform.timeToY(now);
     this.label.style.top = `${y}px`;
     this.marker.style.top = `${y}px`;
+    this.cal.container?.style.setProperty("--now-y", `${y}px`); // today's thicker segment (css.ts)
     // Hide hour labels obscured by the now label
     const hourLabels = this.label.parentElement?.getElementsByClassName(
       "time-grid-label",

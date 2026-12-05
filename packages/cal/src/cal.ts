@@ -220,7 +220,18 @@ export class PrimaveraCal {
     this.frame();
     this.resizeCal();
     this.scrollTo(getStartOfWeek(new Date()));
+    this.scrollToTime(new Date());
   };
+  // Scrolls vertically so `date`'s time of day sits in the middle of the visible time grid
+  // (the area below the sticky header), or as close as the scroll range allows
+  scrollToTime(date: Date) {
+    const scrollable = this.scrollable;
+    if (!scrollable) return;
+    const headerPx = 26 * ((this.allDayEvents?.rows ?? 1) + 1); // matches css.ts
+    const gridPx = scrollable.clientHeight - headerPx;
+    const y = this.transform.timeToY(date) - gridPx / 2;
+    scrollable.scrollTo(scrollable.scrollLeft, Math.max(0, y));
+  }
   // Scrolls the local calendar day of `date` flush against the time column
   scrollTo(date: Date) {
     const x =
