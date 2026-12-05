@@ -52,6 +52,10 @@ export function createCalStyleTag(instanceId: string) {
       overflow-y: scroll;
       z-index: 2;
     }
+    /* Focusable only so keys reach the calendar (cal.ts); a ring around the whole grid is noise */
+    #${instanceId} .scrollable:focus-visible {
+      outline: none;
+    }
     #${instanceId}[data-hide-scrollbar-x] {
       overflow: hidden;
     }
