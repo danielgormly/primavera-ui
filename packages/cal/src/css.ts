@@ -426,41 +426,58 @@ export function createCalStyleTag(instanceId: string) {
       width: 100%;
       pointer-events: none;
     }
-    #${instanceId} .now-marker {
-      position: absolute;
-      left: 0;
-      width: 100%;
-      z-index: 10;
-      height: 1px;
-      background: #ff8a8a;
-      margin-top: calc(26px * (var(--rows) + 1));
-      transition: 0.2s margin-top;
-    }
-    /* Today's now line: a 2px bar over the full-width 1px marker, with a short vertical tick
-       centred on each of the column's dividers, all centred on the marker. Drawn by the day itself at
-       --now-y (set by NowMarker), above its events. Today sits above its sibling days so the
-       ticks' outer halves aren't painted over by the neighbouring columns. */
-    #${instanceId} .day.today {
-      z-index: 1;
-    }
-    #${instanceId} .day.today::before,
-    #${instanceId} .day.today::after {
+    /* Now line, drawn by each day at --now-y (set by NowMarker). It lives in .day-events (already
+       offset below the all-day row) between the unselected events (z = --segment) and the
+       selected plane (z >= 10000, see .event.selected), so it covers unselected events but not
+       selected ones. .day-events clips its 1px right border, so the day fills that divider pixel
+       itself (::after) to keep the line unbroken. */
+    #${instanceId} .day-events::before,
+    #${instanceId} .day:not(.today)::after {
       content: "";
       position: absolute;
-      left: 0;
-      box-sizing: border-box;
-      top: calc(var(--now-y, -100px) + 26px * (var(--rows) + 1) + 0.5px);
-      transform: translateY(-50%);
+      height: 1px;
+      background: #ff8a8a;
       pointer-events: none;
+    }
+    #${instanceId} .day-events::before {
+      top: var(--now-y, -100px);
+      left: 0;
+      right: 0;
+      z-index: 5000;
+    }
+    #${instanceId} .day:not(.today)::after {
+      top: calc(var(--now-y, -100px) + 26px * (var(--rows) + 1));
+      right: 0;
+      width: 1px;
       z-index: 5;
       transition: 0.2s top;
     }
-    #${instanceId} .day.today::after {
+    /* Today's line: a 2px bar over the 1px line, with a short vertical tick centred on each of
+       the column's dividers. The ticks are drawn by the day itself; today sits above its sibling
+       days so their outer halves aren't painted over by the neighbouring columns. */
+    #${instanceId} .day.today {
+      z-index: 1;
+    }
+    #${instanceId} .day.today .day-events::after,
+    #${instanceId} .day.today::before {
+      content: "";
+      position: absolute;
+      box-sizing: border-box;
+      transform: translateY(-50%);
+      pointer-events: none;
+      transition: 0.2s top;
+    }
+    #${instanceId} .day.today .day-events::after {
+      top: calc(var(--now-y, -100px) + 0.5px);
+      left: 0;
       right: 0;
       height: 2px;
+      z-index: 5000;
       background: #ff8a8a;
     }
     #${instanceId} .day.today::before {
+      top: calc(var(--now-y, -100px) + 26px * (var(--rows) + 1) + 0.5px);
+      z-index: 5;
       /* Overhangs so each 2px tick centres on a 1px divider: the previous day's sits just left of
          the column (centre -0.5px), this day's is its own last px (centre 100% - 0.5px) */
       left: -1.5px;
@@ -471,7 +488,8 @@ export function createCalStyleTag(instanceId: string) {
         var(--_tick) left / 2px 100% no-repeat,
         var(--_tick) right / 2px 100% no-repeat;
     }
-    #${instanceId}.now-hidden .now-marker,
+    #${instanceId}.now-hidden .day-events::before,
+    #${instanceId}.now-hidden .day:not(.today)::after,
     #${instanceId}.now-hidden .now-label {
       display: none;
     }

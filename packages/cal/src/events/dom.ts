@@ -250,16 +250,12 @@ export function TimesEl(cal: PrimaveraCal) {
 export class NowMarker {
   cal: PrimaveraCal;
   label: HTMLDivElement;
-  marker: HTMLDivElement;
   lastKey = ""; // minute + hourPx + visibility last rendered; skips DOM writes when unchanged
   constructor(cal: PrimaveraCal) {
     this.cal = cal;
     const label = document.createElement("div");
     label.className = "now-label";
     this.label = label;
-    const marker = document.createElement("div");
-    marker.className = "now-marker";
-    this.marker = marker;
     this.update();
     return this;
   }
@@ -276,8 +272,7 @@ export class NowMarker {
     this.label.innerText = time;
     const y = this.cal.transform.timeToY(now);
     this.label.style.top = `${y}px`;
-    this.marker.style.top = `${y}px`;
-    this.cal.container?.style.setProperty("--now-y", `${y}px`); // today's thicker segment (css.ts)
+    this.cal.container?.style.setProperty("--now-y", `${y}px`); // per-day now line (css.ts)
     // Hide hour labels obscured by the now label
     const hourLabels = this.label.parentElement?.getElementsByClassName(
       "time-grid-label",

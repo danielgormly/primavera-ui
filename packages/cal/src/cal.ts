@@ -121,7 +121,7 @@ export class PrimaveraCal {
     // All day events container (TODO: Move to DOM.ts)
     const allDayEvents = new AllDayEvents(this);
     this.allDayEvents = allDayEvents;
-    // Now horizontal line marker
+    // Now label (the line itself is drawn per day, see css.ts)
     const nowMarker = new NowMarker(this);
     this.nowMarker = nowMarker;
     // Attach everything
@@ -135,7 +135,6 @@ export class PrimaveraCal {
     container.appendChild(scrollable);
     labels.appendChild(nowMarker.label);
     nowMarker.lastKey = ""; // re-run now that the label has hour labels as siblings
-    scrollChild.appendChild(nowMarker.marker);
     header.appendChild(allDayEvents.container);
     scrollChild.appendChild(this.header);
     scrollChild.appendChild(this.eventsContainer);
