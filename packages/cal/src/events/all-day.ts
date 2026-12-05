@@ -2,6 +2,7 @@ import { PrimaveraCal } from "../cal";
 import { CalendarEvent } from "../model";
 import { getTimeRange, utcZeroDate } from "../time";
 import { ExpandedEventLayoutSet } from "./layout";
+import { isTask, TaskCheck, taskClasses } from "./task";
 
 const defaultExpandedState = false;
 
@@ -34,6 +35,7 @@ export class AllDayEvents {
     if (cal.selection.has(event.id)) div.classList.add("selected");
     if (cal.drag.has(event.id)) div.classList.add("dragging");
     if (cal.resize.has(event.id)) div.classList.add("resizing");
+    taskClasses(div, event);
     // Kept for reflow()
     div.dataset.x = String(startZero);
     div.dataset.days = String(days);
@@ -45,6 +47,7 @@ export class AllDayEvents {
     const title = document.createElement("span");
     title.className = "all-day-event-title";
     title.innerText = event.title;
+    if (isTask(event)) div.appendChild(TaskCheck(event));
     div.appendChild(title);
     // Timed events here run a day or more: the columns show the days, this shows the hours
     if (!event.allDay) {

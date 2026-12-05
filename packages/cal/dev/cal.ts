@@ -55,6 +55,43 @@ db.upsert([
     allDay: false,
     color: pick("green"),
   },
+  // Tasks: timed, timed (done), all-day, all-day (done)
+  {
+    id: "task-1",
+    title: "Send invoice to the agency for November work",
+    start: new Date(today.valueOf() + 16 * 3600_000),
+    end: new Date(today.valueOf() + 17 * 3600_000),
+    allDay: false,
+    color: pick("cornflower"),
+    done: false,
+  },
+  {
+    id: "task-2",
+    title: "Review PR",
+    start: new Date(today.valueOf() + (24 + 8) * 3600_000),
+    end: new Date(today.valueOf() + (24 + 8.25) * 3600_000),
+    allDay: false,
+    color: pick("red"),
+    done: true,
+  },
+  {
+    id: "task-3",
+    title: "Renew passport",
+    start: new Date(today.valueOf() + 86400_000),
+    end: new Date(today.valueOf() + 2 * 86400_000),
+    allDay: true,
+    color: pick("orange"),
+    done: false,
+  },
+  {
+    id: "task-4",
+    title: "Book flights",
+    start: new Date(today.valueOf() + 2 * 86400_000),
+    end: new Date(today.valueOf() + 3 * 86400_000),
+    allDay: true,
+    color: pick("green"),
+    done: true,
+  },
   // Long titles at a range of durations, to show how event text fits the lines available
   ...(
     [

@@ -17,6 +17,7 @@ import { EventResize } from "./resize";
 import expandIcon from "../icons/expand.svg?raw";
 import collapseIcon from "../icons/collapse.svg?raw";
 import { EVENT_LINE_PX, EVENT_PAD_Y_PX } from "../css";
+import { isTask, TaskCheck, taskClasses } from "./task";
 
 // Whole text lines that fit in a timed event of the given height (at least 1)
 function eventLines(height: number) {
@@ -37,6 +38,7 @@ function EventEl(
   if (selected) div.classList.add("selected");
   if (dragging) div.classList.add("dragging");
   if (resizing) div.classList.add("resizing");
+  taskClasses(div, event);
   div.dataset.eventId = event.id;
   div.style.top = `${layout.y}px`;
   div.style.setProperty("--x", layout.x.toString()); // left/width, see css.ts
@@ -50,6 +52,7 @@ function EventEl(
     const title = document.createElement("div");
     title.className = "event-title";
     title.innerText = event.title;
+    if (isTask(event)) title.prepend(TaskCheck(event)); // inline, so it wraps and clamps with the title
     const time = document.createElement("div");
     time.className = "event-time";
     time.innerText = getTimeRange(event.start.valueOf(), event.end.valueOf(), hour12); // TODO: Consider caching

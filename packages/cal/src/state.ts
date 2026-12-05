@@ -18,7 +18,7 @@ export interface EventDBChange {
 
 export type EventDBListener = (change: EventDBChange) => void;
 
-const FIELDS = ["source", "title", "start", "end", "allDay", "color"] as const;
+const FIELDS = ["source", "title", "start", "end", "allDay", "color", "done"] as const;
 
 function same(a: unknown, b: unknown) {
   if (a instanceof Date && b instanceof Date) return a.valueOf() === b.valueOf();

@@ -298,6 +298,42 @@ export function createCalStyleTag(instanceId: string) {
       overflow: hidden;
       text-overflow: ellipsis;
     }
+    /* Task checkbox, before the title (see task.ts). Sits above the start resize zone it overlaps. */
+    #${instanceId} .event-check {
+      position: relative;
+      z-index: 2;
+      display: inline-block;
+      box-sizing: border-box;
+      width: 10px;
+      height: 10px;
+      margin-right: 0.35em;
+      vertical-align: -1px;
+      border: 1px solid color-mix(in srgb, currentColor 20%, transparent);
+      border-radius: 3px;
+      cursor: pointer;
+    }
+    #${instanceId} .event-check:hover {
+      border-color: color-mix(in srgb, currentColor 40%, transparent);
+    }
+    /* Tick in the text colour: the bottom and right borders of a rotated box */
+    #${instanceId} .event-check[aria-checked="true"]::after {
+      content: "";
+      position: absolute;
+      left: 2px;
+      top: 0;
+      width: 2px;
+      height: 5px;
+      border: solid currentColor;
+      border-width: 0 1.5px 1.5px 0;
+      transform: rotate(45deg);
+    }
+    #${instanceId} .all-day-event .event-check {
+      flex: none;
+    }
+    #${instanceId} .task.done .event-title, #${instanceId} .task.done .all-day-event-title {
+      text-decoration: line-through;
+      opacity: 0.6;
+    }
     #${instanceId} .tz-button {
       width: 100%;
       height: 24px;

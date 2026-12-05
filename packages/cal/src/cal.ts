@@ -23,6 +23,7 @@ import { EventSelection } from "./events/selection";
 import { EventDrag } from "./events/drag";
 import { EventResize } from "./events/resize";
 import { EventCreate } from "./events/create";
+import { TASK_CHECK_SELECTOR, taskCheckClick } from "./events/task";
 import {
   dispatchIntent,
   EVENT_DELETE_INTENT,
@@ -335,6 +336,7 @@ export class PrimaveraCal {
     }
     const target = event.target as Element | null;
     if (!target) return;
+    if (taskCheckClick(this, target)) return; // toggles; leaves the selection alone
     const additive = event.shiftKey || event.metaKey || event.ctrlKey;
     const eventEl = target.closest<HTMLElement>("[data-event-id]");
     const id = eventEl?.dataset.eventId;
@@ -350,6 +352,11 @@ export class PrimaveraCal {
     }
   }
   mouseDown(event: MouseEvent) {
+    // A task's checkbox only toggles (on click): no drag, resize or draft, draft kept
+    if ((event.target as Element | null)?.closest(TASK_CHECK_SELECTOR)) {
+      this.drag.suppressClick = this.resize.suppressClick = this.create.suppressClick = false;
+      return;
+    }
     // Edge handles resize; anywhere else on an event drags it; empty space drafts a new event
     if (this.resize.mouseDown(event)) return this.create.discard();
     if (this.create.mouseDown(event)) return;

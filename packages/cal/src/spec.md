@@ -106,3 +106,25 @@ Events are drafted from empty space, then committed or discarded by the consumer
   fires `cal-draft-change` with `{ draft: null }`.
 - Escape mid-drag cancels. Escape with a draft open (focus on the calendar) discards it.
   Pressing an event (select, drag, resize) discards it.
+
+## Tasks
+
+An event with `done` set (`true` or `false`) is a task. Leaving `done` out (`undefined`)
+makes it a regular event. A task is placed like any other event: timed, or all-day
+(`allDay: true`), and it lands on the grid or in the all-day row by the usual rules.
+
+- A task shows a checkbox before its title, on the first line: inside the title in a timed
+  event, so wrapping and line clamping still apply; as the first item in an all-day pill.
+  Segments that continue from a previous day show no title, so they show no checkbox.
+- Tasks carry a `task` class, and `done` tasks also a `done` class, on the event element
+  (`.event` / `.all-day-event`), for consumer styling. By default a done task's title is
+  struck through and dimmed.
+- The checkbox is `role="checkbox"` with `aria-checked`, labelled with the event title.
+- **Pressing** the checkbox does nothing else: no drag, resize or draft, and the selection
+  and any open draft are left as they are. It takes priority over the start resize zone it
+  overlaps.
+- **Clicking** it dispatches `cal-event-change` with `{ patch: { done: !done } }` for that
+  event alone, whatever is selected. Like every intent, the calendar doesn't change the
+  event itself: the box flips when the consumer writes `done` back to the db.
+- Turning a task back into a regular event is a full `upsert` without `done`. `update`
+  ignores undefined fields, so `update(id, { done: undefined })` changes nothing.

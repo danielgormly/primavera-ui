@@ -8,6 +8,8 @@ export interface CalendarEventConstructorProps {
   end?: Date;
   allDay: boolean;
   color: string;
+  // Set (true or false) makes the event a task with a checkbox; undefined is a regular event
+  done?: boolean;
 }
 
 let idx = 0; // TODO: better id func
@@ -25,6 +27,7 @@ export class CalendarEvent {
   end: Date;
   allDay: boolean;
   color: string;
+  done?: boolean;
   constructor(props: CalendarEventConstructorProps) {
     this.id = props.id || (idx++).toString(); // TODO: better id func
     this.source = props.source;
@@ -32,6 +35,7 @@ export class CalendarEvent {
     this.start = props.start || new Date();
     this.color = props.color;
     this.allDay = props.allDay;
+    this.done = props.done;
     this.end =
       props.end ||
       new Date(new Date().setMinutes(new Date().getMinutes() + 15));
@@ -45,6 +49,7 @@ export class CalendarEvent {
       end: this.end,
       allDay: this.allDay,
       color: this.color,
+      done: this.done,
     };
   }
   transfer() {
