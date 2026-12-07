@@ -1,0 +1,1 @@
+export { PrimaveraMiniCal } from "./minical";

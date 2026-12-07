@@ -15,6 +15,7 @@ primavera-ui/
 ├── packages/
 │   ├── cal/                 # @primavera-ui/cal — week calendar (class API, not a custom element)
 │   ├── dnd/                 # @primavera-ui/dnd — drag-and-drop list (+ ./solid entry)
+│   ├── minical/             # @primavera-ui/minical — mini calendar (class API, blank placeholder for now)
 │   └── otp/                 # @primavera-ui/otp — OTP input
 │       (each has src/, dev/ playground, vite.config.ts, tsconfig.json, package.json, README.md, LICENSE)
 ├── docs/                    # Astro documentation site (GitHub Pages), depends on all packages via workspace:*
@@ -30,7 +31,7 @@ primavera-ui/
 ```bash
 bun install
 bun run build                 # build every package (root)
-bun run dev:cal               # Vite playground for a package (also dev:dnd, dev:otp)
+bun run dev:cal               # Vite playground for a package (also dev:dnd, dev:minical, dev:otp)
 cd packages/<pkg> && bun run build   # build one package: JS + .d.ts into dist/
 cd packages/cal && bun test   # cal time tests
 cd docs && bun run dev        # Astro dev server
@@ -45,6 +46,7 @@ Vite library mode, ESM only:
 | Package / export | Entry file | Provides |
 |---|---|---|
 | `@primavera-ui/cal` | `packages/cal/src/index.ts` | `PrimaveraCal`, `EventDB`, intent/event types |
+| `@primavera-ui/minical` | `packages/minical/src/index.ts` | `PrimaveraMiniCal` |
 | `@primavera-ui/dnd` | `packages/dnd/src/index.ts` | `register()` → `<primavera-dnd>`, `DndSource` |
 | `@primavera-ui/dnd/solid` | `packages/dnd/src/solid/index.ts` | `<Dnd>` Solid 2.x component |
 | `@primavera-ui/otp` | `packages/otp/src/index.ts` | `register()` → `<primavera-otp>`, `<primavera-otp-input>` |

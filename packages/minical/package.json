@@ -1,0 +1,31 @@
+{
+  "name": "@primavera-ui/minical",
+  "version": "0.0.1",
+  "description": "DOM-backed vanilla JS mini calendar",
+  "license": "MIT",
+  "author": "Daniel Gormly",
+  "homepage": "https://danielgormly.github.io/primavera-ui/minical",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/danielgormly/primavera-ui.git",
+    "directory": "packages/minical"
+  },
+  "type": "module",
+  "files": ["dist"],
+  "sideEffects": false,
+  "exports": {
+    ".": { "types": "./dist/index.d.ts", "import": "./dist/index.js" }
+  },
+  "scripts": {
+    "dev": "bun --bun x vite",
+    "build": "bun --bun x vite build && bun --bun x tsc --emitDeclarationOnly",
+    "start": "bun run dev",
+    "watch": "bun --bun x vite build --watch",
+    "preview": "bun --bun x vite preview",
+    "prepublishOnly": "bun run build"
+  },
+  "devDependencies": {
+    "typescript": "^7.0.2",
+    "vite": "^8.4.1"
+  }
+}
