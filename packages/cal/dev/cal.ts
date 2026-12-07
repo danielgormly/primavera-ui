@@ -8,12 +8,14 @@ import {
   EVENT_CREATE_INTENT,
   EVENT_DELETE_INTENT,
   DRAFT_CHANGE_EVENT,
+  EVENT_CONTEXT_MENU_EVENT,
 } from "../src";
 import type {
   VisibleRange,
   CalendarEventConstructorProps,
   DraftChangeDetail,
   EventCreateIntentDetail,
+  EventContextMenuDetail,
 } from "../src";
 import { eventColours } from "../src/colours";
 
@@ -135,6 +137,12 @@ cal.container!.addEventListener(EVENT_CHANGE_INTENT, (e) => {
 cal.container!.addEventListener(EVENT_CREATE_INTENT, (e) => {
   const { start, end, allDay, title } = (e as CustomEvent<EventCreateIntentDetail>).detail;
   db.upsert({ id: crypto.randomUUID(), title: title ?? "", start, end, allDay, color: pick("blue") });
+});
+// A real consumer would open its menu here; preventDefault() keeps the native one away
+cal.container!.addEventListener(EVENT_CONTEXT_MENU_EVENT, (e) => {
+  const { id, clientX, clientY } = (e as CustomEvent<EventContextMenuDetail>).detail;
+  e.preventDefault();
+  console.log("context menu", id, `@ ${clientX},${clientY}`, "selection", [...cal.selection.ids]);
 });
 draftEditor();
 (window as any).cal = cal;

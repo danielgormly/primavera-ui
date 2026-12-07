@@ -31,3 +31,7 @@ export {
   type VisibleRange,
   type RangeChangeDetail,
 } from "./events/range";
+export {
+  EVENT_CONTEXT_MENU_EVENT,
+  type EventContextMenuDetail,
+} from "./events/context-menu";

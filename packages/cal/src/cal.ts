@@ -30,6 +30,10 @@ import {
   eventRefs,
 } from "./events/intents";
 import { RANGE_CHANGE_EVENT, type VisibleRange } from "./events/range";
+import {
+  EVENT_CONTEXT_MENU_EVENT,
+  type EventContextMenuDetail,
+} from "./events/context-menu";
 
 export type TimeFormat = "24hr" | "12hr";
 
@@ -81,6 +85,7 @@ export class PrimaveraCal {
   stats?: { begin: () => void; end: () => void };
   // Interactions
   dragSelect = false;
+  suppressClick = false; // the click that follows a context menu press (ctrl+click on macOS)
   unsubscribeDB: () => void;
   styleTags: HTMLStyleElement[];
   resizeObserver?: ResizeObserver;
@@ -187,6 +192,9 @@ export class PrimaveraCal {
     });
     scrollable.addEventListener("click", (event: MouseEvent) => {
       this.click(event);
+    });
+    scrollable.addEventListener("contextmenu", (event: MouseEvent) => {
+      this.contextMenu(event);
     });
     scrollable.addEventListener("keydown", (event: KeyboardEvent) => {
       this.keyDown(event);
@@ -340,6 +348,10 @@ export class PrimaveraCal {
   }
   // Click selects an event; shift/cmd/ctrl-click adds or removes it. Clicking empty grid clears.
   click(event: MouseEvent) {
+    if (this.suppressClick) {
+      this.suppressClick = false;
+      return;
+    }
     if (this.drag.suppressClick || this.resize.suppressClick || this.create.suppressClick) {
       this.drag.suppressClick = this.resize.suppressClick = this.create.suppressClick = false;
       return;
@@ -361,7 +373,38 @@ export class PrimaveraCal {
       this.selection.clear();
     }
   }
+  // A context menu press isn't a click or the start of a drag. On macOS ctrl+click is a primary
+  // button press, so it arms a drag (or resize) before `contextmenu` fires, and with a native
+  // menu open the mouseup never arrives. Whatever was armed or underway is dropped, and the
+  // click that may follow is swallowed. On an event, the consumer is told where to put a menu.
+  contextMenu(event: MouseEvent) {
+    this.drag.end();
+    this.resize.end();
+    this.create.cancel();
+    this.suppressClick = true;
+    const id = (event.target as Element | null)?.closest<HTMLElement>("[data-event-id]")
+      ?.dataset.eventId;
+    const calEvent = id ? this.db.get(id) : undefined;
+    if (!calEvent) return;
+    this.create.discard(); // like any other press on an event
+    // The menu acts on the selection: an unselected event replaces it, a selected one keeps it
+    if (!this.selection.has(calEvent.id)) this.selection.set([calEvent.id]);
+    const shown = this.container?.dispatchEvent(
+      new CustomEvent<EventContextMenuDetail>(EVENT_CONTEXT_MENU_EVENT, {
+        detail: {
+          id: calEvent.id,
+          source: calEvent.source,
+          clientX: event.clientX,
+          clientY: event.clientY,
+        },
+        bubbles: true,
+        cancelable: true,
+      }),
+    );
+    if (shown === false) event.preventDefault(); // the consumer's menu replaces the native one
+  }
   mouseDown(event: MouseEvent) {
+    this.suppressClick = false;
     // A task's checkbox only toggles (on click): no drag, resize or draft, draft kept
     if ((event.target as Element | null)?.closest(TASK_CHECK_SELECTOR)) {
       this.drag.suppressClick = this.resize.suppressClick = this.create.suppressClick = false;

@@ -82,7 +82,10 @@ export function createCalStyleTag(instanceId: string) {
       position: absolute;
       height: 100%;
     }
-    #${instanceId} .day.weekend,
+    /* Weekend shade: the all-day cell, then the time grid from 00:00 to 24:00. The grid's share
+       is on .time-gridlines, which is offset below the header like .day-events; .day itself
+       starts under the header and so ends a header's height short of 24:00. */
+    #${instanceId} .day.weekend .time-gridlines,
     #${instanceId} .cal-header-col.weekend .all-day {
       background-color: var(--_weekend-bg);
     }

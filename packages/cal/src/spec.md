@@ -107,6 +107,22 @@ Events are drafted from empty space, then committed or discarded by the consumer
 - Escape mid-drag cancels. Escape with a draft open (focus on the calendar) discards it.
   Pressing an event (select, drag, resize) discards it.
 
+## Context menu
+
+The calendar draws no menu of its own. It reports a context menu press on an event so the
+consumer can show one.
+
+- `cal-event-contextmenu` fires on the container (bubbling) with
+  `{ id, source?, clientX, clientY }` for a right-click, a ctrl+click on macOS, or the menu
+  key on an event (timed or all-day). Nothing fires for empty space.
+- Calling `preventDefault()` on it suppresses the browser's own menu. Otherwise the native
+  menu opens as usual.
+- An unselected event becomes the selection before the event fires. A selected one leaves
+  the selection as it is, so a menu can act on everything selected (`cal.selection.ids`).
+- The press never selects additively, drags, resizes or drafts: anything armed or underway
+  is dropped (a drag or resize in progress is cancelled, as with Escape), and a click that
+  follows is ignored. On an event it also discards an open draft, like any press on an event.
+
 ## Tasks
 
 An event with `done` set (`true` or `false`) is a task. Leaving `done` out (`undefined`)

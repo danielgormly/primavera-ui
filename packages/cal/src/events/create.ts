@@ -261,8 +261,8 @@ export class EventCreate {
     this.render();
     this.emit();
   }
-  // Escape mid-drag: drops the draft being drawn
-  private cancel() {
+  // Escape mid-drag: drops an armed press or the draft being drawn (an open draft is kept)
+  cancel() {
     this.stopListening();
     this.pending = null;
     if (!this.dragging) return;
