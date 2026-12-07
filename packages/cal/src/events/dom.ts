@@ -1,7 +1,7 @@
+import { getDayLabel } from "../locale";
 import { PrimaveraCal } from "../cal";
 import { CalendarEvent } from "../model";
 import {
-  getDateUTC,
   getHourLabel,
   getTime,
   getTimeRange,
@@ -33,6 +33,7 @@ function EventEl(
   dragging: boolean,
   resizing: boolean,
   hour12: boolean,
+  taskLabel: string,
 ) {
   const div = document.createElement("div");
   div.classList.add("event", `col_${event.color}`);
@@ -53,7 +54,7 @@ function EventEl(
     const title = document.createElement("div");
     title.className = "event-title";
     title.innerText = event.title;
-    if (isTask(event)) title.prepend(TaskCheck(event)); // inline, so it wraps and clamps with the title
+    if (isTask(event)) title.prepend(TaskCheck(event, taskLabel)); // inline, so it wraps and clamps with the title
     const time = document.createElement("div");
     time.className = "event-time";
     time.innerText = getTimeRange(event.start.valueOf(), event.end.valueOf(), hour12); // TODO: Consider caching
@@ -137,6 +138,12 @@ export function EventsContainer() {
   return container;
 }
 
+export function setDateLabel(el: HTMLElement, date: Date, locale?: string) {
+  const text = getDayLabel(date, locale);
+  el.innerText = text;
+  el.title = text;
+}
+
 export function CalHeaderCol(cal: PrimaveraCal, date: number, xPos: number) {
   const jsDate = new Date(date);
   const weekend = isWeekend(jsDate); // TODO: Consider pulling this up to renderer controller
@@ -152,9 +159,7 @@ export function CalHeaderCol(cal: PrimaveraCal, date: number, xPos: number) {
   // Date Label
   const dateLabel = document.createElement("div");
   dateLabel.className = "date-label";
-  const text = getDateUTC(jsDate, true);
-  dateLabel.innerText = text;
-  dateLabel.title = text;
+  setDateLabel(dateLabel, jsDate, cal.locale);
   col.appendChild(dateLabel);
   // All day area
   const allDay = document.createElement("div");
@@ -172,6 +177,7 @@ export function renderDayLayout(
   drag: EventDrag,
   resize: EventResize,
   hour12: boolean,
+  taskLabel: string,
 ) {
   // Create events
   const events: HTMLDivElement[] = [];
@@ -186,6 +192,7 @@ export function renderDayLayout(
           drag.has(event.id),
           resize.has(event.id),
           hour12,
+          taskLabel,
         ),
       );
     } else {
@@ -198,10 +205,10 @@ export function renderDayLayout(
 export function AllDayLabel(ctrler: AllDayEvents) {
   const allDay = document.createElement("button");
   allDay.className = "all-day-label";
-  allDay.setAttribute("aria-label", "All day events");
+  allDay.setAttribute("aria-label", ctrler.cal.labels.allDayEvents);
   const text = document.createElement("span");
   text.className = "all-day-label-text";
-  text.innerText = "All Day";
+  text.innerText = ctrler.cal.labels.allDay;
   const expand = document.createElement("span");
   expand.className = "all-day-label-icon icon-expand";
   expand.innerHTML = expandIcon;
@@ -217,12 +224,12 @@ export function AllDayLabel(ctrler: AllDayEvents) {
   return allDay;
 }
 
-export function AnchorEl() {
+export function AnchorEl(cal: PrimaveraCal) {
   const anchor = document.createElement("div");
   anchor.className = "top-left-anchor";
   const tz = document.createElement("div");
   tz.className = "tz-button";
-  tz.innerText = getTimeZoneName();
+  tz.innerText = getTimeZoneName(new Date(), cal.locale);
   anchor.appendChild(tz);
   return anchor;
 }

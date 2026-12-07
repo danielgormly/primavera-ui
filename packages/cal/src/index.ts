@@ -35,3 +35,4 @@ export {
   EVENT_CONTEXT_MENU_EVENT,
   type EventContextMenuDetail,
 } from "./events/context-menu";
+export { type CalLabels } from "./locale";

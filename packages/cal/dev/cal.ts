@@ -204,6 +204,7 @@ const params = {
   daysVisible: cal.transform.daysVisible,
   hideScrollbarX: false,
   timeFormat: cal.timeFormat,
+  locale: "default",
   events: eventCount,
   seed,
   colours: colourMode as "all" | "graphite",
@@ -242,6 +243,30 @@ view
 view
   .addBinding(params, "timeFormat", { label: "time", options: { "24hr": "24hr", "12hr": "12hr" } })
   .on("change", ({ value }) => cal.setTimeFormat(value));
+// Stand-ins for a consumer's translations
+const labelSets: Record<string, Parameters<typeof cal.setLocale>[1]> = {
+  fr: {
+    allDay: "Journée",
+    allDayEvents: "Événements sur la journée",
+    task: "Tâche",
+    eventCount: (n) => `${n} événement${n > 1 ? "s" : ""}`,
+  },
+  de: {
+    allDay: "Ganztägig",
+    allDayEvents: "Ganztägige Termine",
+    task: "Aufgabe",
+    eventCount: (n) => `${n} Termin${n > 1 ? "e" : ""}`,
+  },
+  ja: { allDay: "終日", allDayEvents: "終日の予定", task: "タスク", eventCount: (n) => `${n}件` },
+};
+view
+  .addBinding(params, "locale", {
+    label: "language",
+    options: { default: "default", "en-US": "en-US", fr: "fr", de: "de", ja: "ja" },
+  })
+  .on("change", ({ value }) =>
+    cal.setLocale(value === "default" ? undefined : value, labelSets[value]),
+  );
 view
   .addBinding(params, "hideScrollbarX", { label: "hide x scroll" })
   .on("change", ({ value }) => cal.setScrollbarXHidden(value));

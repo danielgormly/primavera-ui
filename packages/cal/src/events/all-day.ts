@@ -47,7 +47,7 @@ export class AllDayEvents {
     const title = document.createElement("span");
     title.className = "all-day-event-title";
     title.innerText = event.title;
-    if (isTask(event)) div.appendChild(TaskCheck(event));
+    if (isTask(event)) div.appendChild(TaskCheck(event, cal.labels.task));
     div.appendChild(title);
     // Timed events here run a day or more: the columns show the days, this shows the hours
     if (!event.allDay) {
@@ -107,7 +107,7 @@ export class AllDayEvents {
         div.style.transform = `translate(${x}px)`;
         // TODO: Consider slotting these into the day header slot to avoid having to manually assign width
         div.style.width = `${this.cal.transform.dayPx}px`;
-        const text = `${count} event${count > 1 ? "s" : ""}`;
+        const text = this.cal.labels.eventCount(count);
         div.innerText = text;
         div.title = text;
         div.addEventListener("click", () =>

@@ -54,17 +54,6 @@ export function localZeroDate(date: Date) {
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
-export const getDateUTC = (date: Date, month = false) => {
-  const days = ["Su", "Mo", "Tu", "We", "Th", "Fr", "Sa"];
-  const day = days[date.getUTCDay()];
-  const dateMonth = date.getUTCDate();
-  const str = `${day} ${dateMonth.toString().padStart(2, "0")}`;
-  if (month) {
-    return `${str} ${MONTHS[date.getUTCMonth()]}`;
-  }
-  return str;
-};
-
 export const getDate = (date: Date) => {
   const days = ["Su", "Mo", "Tu", "We", "Th", "Fr", "Sa"];
   const day = days[date.getDay()];
@@ -154,9 +143,10 @@ export function getHourLabel(hour: number, hour12 = false) {
 }
 
 // Short name of the local time zone at the given moment e.g. "AEST"
-// (locales without an abbreviation for the zone get an offset e.g. "GMT+10")
-export function getTimeZoneName(date: Date = new Date()) {
-  const part = new Intl.DateTimeFormat(undefined, { timeZoneName: "short" })
+// (locales without an abbreviation for the zone get an offset e.g. "GMT+10").
+// Without a locale, the browser's.
+export function getTimeZoneName(date: Date = new Date(), locale?: string) {
+  const part = new Intl.DateTimeFormat(locale, { timeZoneName: "short" })
     .formatToParts(date)
     .find((part) => part.type === "timeZoneName");
   return part?.value ?? "";

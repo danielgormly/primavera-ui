@@ -86,6 +86,24 @@ applies to every time shown: hour labels (`13:00` / `1pm`), the now marker, and 
 and drag/resize labels. 12hr times drop `:00` on the hour (`2pm`, `2:30pm`). A 12hr range
 under 12 hours drops a meridiem the start shares with the end (`9–10:30am`, but `11am–1pm`).
 
+## Language
+
+The calendar is English until `cal.setLocale(locale, labels?)` is called, before or after mount.
+
+- `locale` is a BCP 47 tag (`"fr"`, `"pt-BR"`). `Intl` words the day headings from it, in
+  the locale's own order (`lun. 07 déc.`, `12月07日(月)`), and the time zone name. A
+  malformed tag throws a `RangeError` and changes nothing.
+- `labels` are the calendar's own words, which `Intl` can't supply: `allDay` (the all-day
+  row's heading), `allDayEvents` (accessible name of its expand/collapse button), `task`
+  (accessible name of an untitled task's checkbox) and `eventCount(count)` (a day's count in
+  the collapsed all-day row, a function so the consumer handles plurals). Any left out are
+  English, whatever was set before.
+- `cal.setLocale()` restores the default: `Mo 07 Dec` headings and the time zone named in
+  the browser's locale.
+- English locales shorten the weekday to two letters (`Mo`), as `Intl` has no such form.
+- The time format is separate (`cal.setTimeFormat()`), and 12hr times keep `am` / `pm`.
+- Weekends stay Saturday and Sunday. Event titles are the consumer's.
+
 ## Creating events
 
 Events are drafted from empty space, then committed or discarded by the consumer.

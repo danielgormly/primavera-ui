@@ -7,7 +7,14 @@ import {
   darkEventSchemes,
 } from "./colours";
 import { EventDB } from "./state";
-import { getHourLabel, getStartOfWeek, localZeroDate, utcZeroDate } from "./time";
+import {
+  getHourLabel,
+  getStartOfWeek,
+  getTimeZoneName,
+  localZeroDate,
+  utcZeroDate,
+} from "./time";
+import { type CalLabels, defaultLabels } from "./locale";
 import { EventRenderCoordinator } from "./events/coordinator";
 import { createCalStyleTag, createColoursStyleTag } from "./css";
 import {
@@ -15,6 +22,7 @@ import {
   AnchorEl,
   CalHeader,
   EventsContainer,
+  setDateLabel,
   NowMarker,
   TimesEl,
 } from "./events/dom";
@@ -66,6 +74,8 @@ export class PrimaveraCal {
   db: EventDB;
   transform: CalendarTransform;
   timeFormat: TimeFormat = "24hr";
+  locale?: string; // BCP 47 tag, see setLocale()
+  labels: CalLabels = defaultLabels;
   resized = false;
   scrollbarXHidden = false;
   TIME_FONT_SIZE = 11;
@@ -131,7 +141,7 @@ export class PrimaveraCal {
     this.nowMarker = nowMarker;
     // Attach everything
     const labels = TimesEl(this);
-    const anchor = AnchorEl();
+    const anchor = AnchorEl(this);
     this.anchor = anchor;
     const allDayLabel = AllDayLabel(this.allDayEvents);
     this.anchor.appendChild(allDayLabel);
@@ -444,6 +454,31 @@ export class PrimaveraCal {
     if (this.nowMarker) this.nowMarker.lastKey = "";
     this.coordinator.relabel();
     this.create.render();
+    this.act();
+  }
+  // Switches language: `locale` (a BCP 47 tag e.g. "fr", "pt-BR") words the day headings and
+  // time zone, and `labels` supplies the calendar's own words in that language. Labels left
+  // out are English, whatever was set before; no locale restores the default look. Works
+  // before or after mount. Throws a RangeError for a malformed tag. The time format is
+  // separate, see setTimeFormat().
+  setLocale(locale?: string, labels: Partial<CalLabels> = {}) {
+    if (locale !== undefined) Intl.DateTimeFormat.supportedLocalesOf(locale); // throws if malformed
+    this.locale = locale;
+    this.labels = { ...defaultLabels, ...labels };
+    const { container } = this;
+    if (!container) return;
+    this.dayHeader?.querySelectorAll<HTMLElement>(".cal-header-col").forEach((col) => {
+      const label = col.querySelector<HTMLElement>(".date-label");
+      if (label) setDateLabel(label, new Date(Number(col.dataset.date)), locale);
+    });
+    const tz = container.querySelector<HTMLElement>(".tz-button");
+    if (tz) tz.innerText = getTimeZoneName(new Date(), locale);
+    container
+      .querySelector(".all-day-label")
+      ?.setAttribute("aria-label", this.labels.allDayEvents);
+    const allDayText = container.querySelector<HTMLElement>(".all-day-label-text");
+    if (allDayText) allDayText.innerText = this.labels.allDay;
+    this.coordinator.relabel(); // task checkbox names, all-day counts
     this.act();
   }
   changeTheme = (theme: Theme) => {

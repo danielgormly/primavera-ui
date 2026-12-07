@@ -17,12 +17,12 @@ export function taskClasses(el: HTMLElement, event: CalendarEvent) {
   if (event.done) el.classList.add("done");
 }
 
-export function TaskCheck(event: CalendarEvent) {
+export function TaskCheck(event: CalendarEvent, untitledLabel: string) {
   const check = document.createElement("span");
   check.className = "event-check";
   check.setAttribute("role", "checkbox");
   check.setAttribute("aria-checked", String(!!event.done));
-  check.setAttribute("aria-label", event.title || "Task");
+  check.setAttribute("aria-label", event.title || untitledLabel);
   return check;
 }
 

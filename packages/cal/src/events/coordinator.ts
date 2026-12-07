@@ -171,7 +171,8 @@ export class EventRenderCoordinator {
     });
     this.cal.allDayEvents?.reflow();
   }
-  // Re-renders every time label (time format changed). Day layouts are reused as is.
+  // Re-renders every event and all-day label (time format or language changed). Day layouts
+  // are reused as is.
   relabel() {
     this.renderedCache.clear();
     this.allDayDirty = true;
@@ -271,6 +272,7 @@ export class EventRenderCoordinator {
         this.cal.drag,
         this.cal.resize,
         this.cal.hour12,
+        this.cal.labels.task,
       );
       this.renderedCache.set(dateVal, version);
     }
