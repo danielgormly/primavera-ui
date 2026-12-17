@@ -1,9 +1,177 @@
 # Mini Calendar Spec
 
-Status: placeholder. The component mounts an empty root element and nothing else yet.
+A month at a glance, for orientation (what day it is, where a date falls in the week) and for
+jumping to a day. Sized for a sidebar. It holds no selection: a host is told which day was
+picked and decides what that means.
+
+Days are local calendar days. Every `Date` in the API is read by its local year, month and
+day; the time of day is ignored. Every `Date` handed out is a local midnight.
+
+## Layout
+
+- **Header**: the month label on the left (`Nov 2026`), and on the right the previous / next
+  month buttons as up / down chevrons. While another month is shown, a "today" button (a
+  return arrow) sits beside the label and pages back to this month.
+- **Grid**: a row of two-letter weekday headings (`Mo`, `Tu`), then the month's weeks. The
+  first and last weeks are filled from the months either side; those spill-over days are
+  dimmed but live.
+- Six weeks are always drawn by default (`fixedWeeks`), the extra filled from the next month,
+  so the height holds as months page by.
+- The root fills its container's width up to `--minical-max-width` (224px) and centres beyond.
+
+## Sliding
+
+The weeks are one continuous run of days, and the grid is a window onto it: changing month
+slides the weeks vertically (later months come up from below) rather than swapping the grid.
+
+- However the month changes (button, key, today button, `setMonth`, following a mark or
+  range), the weeks slide to it. The month label and the dimming of spill-over days switch
+  at once, the days fading between dim and full as they travel.
+- A move of up to 14 weeks passes through every week on the way, so the weeks two adjacent
+  months share stay put on screen relative to their neighbours.
+- A longer move (a year, a jump to a far date) slides the new month in directly after the
+  old one, skipping the weeks between.
+- A change mid-slide retargets from wherever the weeks are; nothing snaps. Turning back
+  mid-slide slides back over the same weeks.
+- No slide under `prefers-reduced-motion: reduce`, while the page is hidden, or before mount.
+- Without `fixedWeeks` the grid's height eases to the new month's week count alongside.
+- Days are live throughout a slide. The grid doesn't respond to wheel or touch scrolling (yet).
+
+## Collapsed
+
+`setCollapsed(true)` (or the `collapsed` option) shrinks the grid to a single week; the
+header and weekday headings stay.
+
+- Collapsing goes to today's week, whatever month was shown. The grid's height eases down
+  as the weeks slide today's to the top.
+- The week shown is the focused day's. The paging buttons move a week at a time (named by
+  the `prevWeek` / `nextWeek` labels), `↑` / `↓` likewise; the other keys are unchanged.
+- The month label is the focused day's month; the week's days from another month are dimmed.
+- The today button shows while the week isn't today's, and returns to it.
+- A marked day or a range's new first day outside the week shown brings its week in.
+  `setMonth` shows the week the focused day lands on in that month.
+- Collapsed on today's week at midnight on the week's last day, the next week slides in.
+- Opening out shows the month of the week it was on, around that week.
+- The host owns the toggle: there is no collapse control in the header.
+
+## Marks
+
+- **Today** is filled. It rolls over at local midnight (and when a hidden page is shown again).
+- **Today's week** is banded across the whole row, unless a range is set.
+- **Marked day** (`setMarkedDay`): a ring, for a day that is related but not selected, e.g.
+  the date of the item a host is showing. Today's fill and the range band show through it.
+- **Range** (`setRange`): days shaded as one band, rounded at its ends and where a week row
+  breaks it, e.g. the days a week calendar has on screen. While set, today's week isn't
+  banded: the two would read as one.
+
+## Following the host
+
+- Marking a day that isn't in the month shown pages to its month. Clearing the mark leaves
+  the month where it is.
+- Setting a range whose first day changed, to a day outside the month shown, pages to that
+  day's month. A range with the same first day doesn't page, so a month paged to by hand
+  holds until the range moves.
+
+## Interaction
+
+- Clicking a day emits `minical-day-pick`. A spill-over day also pages to its month.
+- The paging buttons move a month at a time.
+- One day in the grid is tabbable (the focused day): today to start with, or the first of
+  the month when the calendar opens on another month. Paging carries it into the new month
+  (same day of the month, clamped to the month's length).
+
+| Key | Moves the focused day |
+|---|---|
+| `←` / `→` | a day |
+| `↑` / `↓` | a week |
+| `Home` / `End` | to the start / end of the week |
+| `PageUp` / `PageDown` | a month |
+| `Shift+PageUp` / `Shift+PageDown` | a year |
+| `Enter` / `Space` | (picks the focused day) |
+
+Moving the focused day out of the month shown pages to its month.
+
+## Accessibility
+
+- The grid is a `grid` of `row`s (plain elements, not a table) labelled by the month label,
+  which is a polite live region.
+- Days are buttons with role `gridcell`; today carries `aria-current="date"`.
+- Weekday headings are `columnheader`s named by the full weekday name.
+- The header buttons have accessible names from the labels (see Language).
 
 ## API
 
-- `new PrimaveraMiniCal()`
-- `mount(container: HTMLElement)`: appends an empty `div.primavera-minical` to the container
-- `cleanUp()`: removes the root; the instance can't be mounted again
+- `new PrimaveraMiniCal(options?)`
+  - `month?: Date`: the month to show first. Default: this month.
+  - `weekStart?: number`: first day of the week, `0` (Sunday) to `6`. Default `1` (Monday).
+    Anything else throws a `RangeError`.
+  - `fixedWeeks?: boolean`: always draw six weeks. Default `true`.
+  - `monthFormat?: "short" | "long"`: `Nov 2026` or `November 2026`. Default `"short"`.
+  - `collapsed?: boolean`: start collapsed to today's week (`month` is then ignored).
+    Default `false`.
+- `mount(container: HTMLElement)`: appends the root `div.primavera-minical` to the container.
+- `setMonth(date: Date)`: shows the month `date` falls in.
+- `setMarkedDay(date: Date | null)`
+- `setCollapsed(collapsed: boolean)`: see Collapsed. `collapsed: boolean` reads it.
+- `setRange(range: { start: Date; end: Date } | null)`: `end` is exclusive, the day after the
+  last. The same shape as `@primavera-ui/cal`'s visible range, so a `cal-range-change`
+  detail can be passed straight in.
+- `changeTheme(theme: "light" | "dark")`: default `"dark"`.
+- `setLocale(locale?, labels?)`: see Language.
+- `cleanUp()`: removes the root, its style tag, listeners and timers; the instance can't be
+  mounted again.
+- `month: Date`: the first day of the month shown (read only).
+
+All setters work before or after mount.
+
+## Events
+
+Dispatched on the root and bubbling, so listen on the mount container.
+
+- `minical-day-pick`, detail `{ date: Date }`: a day was clicked or activated by key.
+- `minical-month-change`, detail `{ month: Date }` (the month's first day): the month shown
+  changed, however it came about (button, key, `setMonth`, following a mark or range).
+
+## Language
+
+English until `setLocale(locale, labels?)` is called.
+
+- `locale` is a BCP 47 tag (`"fr"`, `"pt-BR"`). `Intl` words the month label, in the locale's
+  own order, and the weekday headings. The short month is cut to three letters and loses any
+  period (`sept.` → `sep`); weekday headings are cut to two. A malformed tag throws a
+  `RangeError` and changes nothing.
+- `labels` are the calendar's own words: `prevMonth`, `nextMonth`, `prevWeek`, `nextWeek`
+  (the paging buttons, the last two while collapsed) and `today` (accessible names of the
+  header buttons; `today` is also its tooltip). Any left out are English, whatever was
+  set before.
+- `setLocale()` restores English.
+
+The week's first day is not taken from the locale; set `weekStart`.
+
+## Styling
+
+Light DOM, styled by a `<style>` tag scoped to the instance's root id. The background is
+transparent. Set these custom properties on the container or any ancestor to override the
+theme's defaults:
+
+| Property | For |
+|---|---|
+| `--minical-max-width` | width cap of the calendar (224px) |
+| `--minical-text` | day numbers and the month label |
+| `--minical-muted` | header buttons |
+| `--minical-faint` | weekday headings and spill-over days |
+| `--minical-hover` | hover fill and today's week band |
+| `--minical-accent` | range band, marked ring and focus ring |
+| `--minical-today-bg` / `--minical-today-text` | today |
+
+State is exposed as data attributes for further styling: `data-today`, `data-marked`,
+`data-outside` and `data-date` (`YYYY-MM-DD`) on `.minical-day`; `data-in-range`,
+`data-range-start`, `data-range-end` on `.minical-cell`; `data-current-week` on `.minical-row`;
+`data-collapsed` on the root.
+
+A week row is 26px tall. The slide depends on it: restyle within it rather than resizing it.
+
+## Not yet
+
+- A selected day, disabled days and a preview mark (what a date picker needs on top of this).
+- Scrolling the weeks by wheel, trackpad or touch.
