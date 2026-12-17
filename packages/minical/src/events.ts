@@ -15,7 +15,15 @@ export interface MonthChangeDetail {
   month: Date; // local midnight of the month's first day
 }
 
+// The grid collapsed to today's week or opened back out, by its button or setCollapsed()
+export const COLLAPSE_CHANGE_EVENT = "minical-collapse-change";
+
+export interface CollapseChangeDetail {
+  collapsed: boolean;
+}
+
 export interface MiniCalEventMap {
   [DAY_PICK_EVENT]: CustomEvent<DayPickDetail>;
   [MONTH_CHANGE_EVENT]: CustomEvent<MonthChangeDetail>;
+  [COLLAPSE_CHANGE_EVENT]: CustomEvent<CollapseChangeDetail>;
 }

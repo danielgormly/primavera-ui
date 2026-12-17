@@ -5,18 +5,23 @@ export interface MiniCalLabels {
   prevMonth: string; // accessible name of the previous month button
   nextMonth: string; // accessible name of the next month button
   today: string; // accessible name and tooltip of the back-to-this-month button
+  collapse: string; // accessible name and tooltip of the collapse button
+  expand: string; // and of the same button while collapsed
 }
 
 export const defaultLabels: MiniCalLabels = {
   prevMonth: "Previous month",
   nextMonth: "Next month",
   today: "Today",
+  collapse: "Collapse",
+  expand: "Expand",
 };
 
 export type MonthFormat = "short" | "long";
 
 // English until a locale is set, like the labels
 const DEFAULT_LOCALE = "en";
+const DEFAULT_DATE_LOCALE = "en-GB";
 
 // The first `count` graphemes of `text` (code points, so a surrogate pair isn't split)
 const head = (text: string, count: number) => Array.from(text).slice(0, count).join("");
@@ -30,6 +35,20 @@ export function getMonthLabel(month: Date, format: MonthFormat, locale = DEFAULT
   }
   return new Intl.DateTimeFormat(locale, { month: "short", year: "numeric" })
     .formatToParts(month)
+    .map((part) => (part.type === "month" ? head(part.value.replace(/\./g, ""), 3) : part.value))
+    .join("");
+}
+
+// A whole date for the collapsed header, "17 Dec 2026" (short) or "17 December 2026" (long),
+// in the locale's own order. Until a locale is set the order is day first, as cal's day headings.
+export function getDateLabel(date: Date, format: MonthFormat, locale = DEFAULT_DATE_LOCALE) {
+  const parts = new Intl.DateTimeFormat(locale, {
+    day: "numeric",
+    month: format,
+    year: "numeric",
+  }).formatToParts(date);
+  if (format === "long") return parts.map((part) => part.value).join("");
+  return parts
     .map((part) => (part.type === "month" ? head(part.value.replace(/\./g, ""), 3) : part.value))
     .join("");
 }

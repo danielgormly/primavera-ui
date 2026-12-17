@@ -1,6 +1,16 @@
 import { Pane } from "tweakpane";
-import { PrimaveraMiniCal, DAY_PICK_EVENT, MONTH_CHANGE_EVENT } from "../src";
-import type { DayPickDetail, MiniCalLabels, MonthChangeDetail } from "../src";
+import {
+  PrimaveraMiniCal,
+  COLLAPSE_CHANGE_EVENT,
+  DAY_PICK_EVENT,
+  MONTH_CHANGE_EVENT,
+} from "../src";
+import type {
+  CollapseChangeDetail,
+  DayPickDetail,
+  MiniCalLabels,
+  MonthChangeDetail,
+} from "../src";
 
 const container = document.getElementById("minical")!;
 const root = document.documentElement;
@@ -60,6 +70,9 @@ container.addEventListener(DAY_PICK_EVENT, (e) => {
 });
 container.addEventListener(MONTH_CHANGE_EVENT, (e) => {
   say(`month-change ${stamp((e as CustomEvent<MonthChangeDetail>).detail.month)}`);
+});
+container.addEventListener(COLLAPSE_CHANGE_EVENT, (e) => {
+  say(`collapse-change ${(e as CustomEvent<CollapseChangeDetail>).detail.collapsed}`);
 });
 
 // Controls

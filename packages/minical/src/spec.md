@@ -37,6 +37,22 @@ slides the weeks vertically (later months come up from below) rather than swappi
 - Without `fixedWeeks` the grid's height eases to the new month's week count alongside.
 - Days are live throughout a slide. The grid doesn't respond to wheel or touch scrolling (yet).
 
+## Collapsed
+
+A button at the right end of the header, after the paging buttons, collapses the calendar to
+its header alone: a minus while open, a plus in the same spot while collapsed, which opens
+it back out.
+
+- Collapsed, the label reads today's date (`17 Dec 2026`) in place of the month, and
+  nothing else shows: no weekday headings, no weeks, no paging or today buttons. Only the
+  plus is left beside the date.
+- The date is worded by the locale in its own order (`Dec 17, 2026` for `en-US`); day
+  first until a locale is set. It follows `monthFormat` and rolls over at midnight.
+- The grid is only hidden, at once and without animation. The month, marks and range carry
+  on underneath: opening out shows the month as it was left, or as the host has since set it.
+- `setCollapsed(collapsed)` and the `collapsed` option do the same as the button. Either
+  way `minical-collapse-change` is emitted, so a host can remember the choice.
+
 ## Marks
 
 - **Today** is filled. It rolls over at local midnight (and when a hidden page is shown again).
@@ -80,7 +96,8 @@ Moving the focused day out of the month shown pages to its month.
   which is a polite live region.
 - Days are buttons with role `gridcell`; today carries `aria-current="date"`.
 - Weekday headings are `columnheader`s named by the full weekday name.
-- The header buttons have accessible names from the labels (see Language).
+- The header buttons have accessible names from the labels (see Language). The collapse
+  button carries `aria-expanded` and `aria-controls` the grid.
 
 ## API
 
@@ -90,9 +107,11 @@ Moving the focused day out of the month shown pages to its month.
     Anything else throws a `RangeError`.
   - `fixedWeeks?: boolean`: always draw six weeks. Default `true`.
   - `monthFormat?: "short" | "long"`: `Nov 2026` or `November 2026`. Default `"short"`.
+  - `collapsed?: boolean`: start collapsed. Default `false`.
 - `mount(container: HTMLElement)`: appends the root `div.primavera-minical` to the container.
 - `setMonth(date: Date)`: shows the month `date` falls in.
 - `setMarkedDay(date: Date | null)`
+- `setCollapsed(collapsed: boolean)`: see Collapsed. `collapsed: boolean` reads it.
 - `setRange(range: { start: Date; end: Date } | null)`: `end` is exclusive, the day after the
   last. The same shape as `@primavera-ui/cal`'s visible range, so a `cal-range-change`
   detail can be passed straight in.
@@ -109,6 +128,8 @@ All setters work before or after mount.
 Dispatched on the root and bubbling, so listen on the mount container.
 
 - `minical-day-pick`, detail `{ date: Date }`: a day was clicked or activated by key.
+- `minical-collapse-change`, detail `{ collapsed: boolean }`: the grid collapsed or opened
+  out, by its button or `setCollapsed`.
 - `minical-month-change`, detail `{ month: Date }` (the month's first day): the month shown
   changed, however it came about (button, key, `setMonth`, following a mark or range).
 
@@ -120,8 +141,8 @@ English until `setLocale(locale, labels?)` is called.
   own order, and the weekday headings. The short month is cut to three letters and loses any
   period (`sept.` → `sep`); weekday headings are cut to two. A malformed tag throws a
   `RangeError` and changes nothing.
-- `labels` are the calendar's own words: `prevMonth`, `nextMonth`, `today` (accessible names
-  of the header buttons; `today` is also its tooltip). Any left out are English, whatever was
+- `labels` are the calendar's own words: `prevMonth`, `nextMonth`, `today`, `collapse` and
+  `expand` (accessible names of the header buttons; the last three are also tooltips). Any left out are English, whatever was
   set before.
 - `setLocale()` restores English.
 
@@ -145,7 +166,8 @@ theme's defaults:
 
 State is exposed as data attributes for further styling: `data-today`, `data-marked`,
 `data-outside` and `data-date` (`YYYY-MM-DD`) on `.minical-day`; `data-in-range`,
-`data-range-start`, `data-range-end` on `.minical-cell`; `data-current-week` on `.minical-row`.
+`data-range-start`, `data-range-end` on `.minical-cell`; `data-current-week` on `.minical-row`;
+`data-collapsed` on the root. The collapse button is `.minical-collapse`.
 
 A week row is 26px tall. The slide depends on it: restyle within it rather than resizing it.
 
