@@ -1,83 +1,114 @@
+import { Pane } from "tweakpane";
 import { PrimaveraMiniCal, DAY_PICK_EVENT, MONTH_CHANGE_EVENT } from "../src";
-import type { MiniCalLabels } from "../src";
+import type { DayPickDetail, MiniCalLabels, MonthChangeDetail } from "../src";
 
 const container = document.getElementById("minical")!;
-const log = document.getElementById("log")!;
 const root = document.documentElement;
 
 const minical = new PrimaveraMiniCal();
-minical.changeTheme(root.getAttribute("data-theme") === "dark" ? "dark" : "light");
 minical.mount(container);
 
 const stamp = (d: Date) =>
   `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+
+const params = {
+  theme: (root.getAttribute("data-theme") === "dark" ? "dark" : "light") as "light" | "dark",
+  locale: "default",
+  range: false,
+  rangeDays: 7,
+  log: "",
+};
 const say = (line: string) => {
-  log.textContent = `${line}\n${log.textContent}`.split("\n").slice(0, 12).join("\n");
+  params.log = [line, ...params.log.split("\n")].slice(0, 5).join("\n");
 };
 
-// A stand-in for a week view: a picked day becomes the marked day and starts the range
-const RANGE_DAYS = 7;
-let rangeStart: Date | null = null;
-const rangeFrom = (start: Date) => ({
-  start,
-  end: new Date(start.getFullYear(), start.getMonth(), start.getDate() + RANGE_DAYS),
-});
-
-container.addEventListener(DAY_PICK_EVENT, (e) => {
-  const { date } = (e as CustomEvent<{ date: Date }>).detail;
-  say(`${DAY_PICK_EVENT} ${stamp(date)}`);
-  minical.setMarkedDay(date);
-  if (rangeStart) {
-    rangeStart = date;
-    minical.setRange(rangeFrom(date));
-  }
-});
-container.addEventListener(MONTH_CHANGE_EVENT, (e) => {
-  say(`${MONTH_CHANGE_EVENT} ${stamp((e as CustomEvent<{ month: Date }>).detail.month)}`);
-});
-
-const labelSets: Record<string, Partial<MiniCalLabels>> = {
-  fr: {
-    prevMonth: "Mois précédent",
-    nextMonth: "Mois suivant",
-    prevWeek: "Semaine précédente",
-    nextWeek: "Semaine suivante",
-    today: "Aujourd’hui",
-  },
-  es: { prevMonth: "Mes anterior", nextMonth: "Mes siguiente", today: "Hoy" },
-  ja: { prevMonth: "前の月", nextMonth: "次の月", today: "今日" },
-};
-
-const on = (id: string, type: string, fn: (el: HTMLInputElement) => void) => {
-  const el = document.getElementById(id) as HTMLInputElement;
-  el.addEventListener(type, () => fn(el));
-};
-
-on("theme", "click", () => {
-  const theme = minical.theme === "dark" ? "light" : "dark";
-  if (theme === "dark") root.setAttribute("data-theme", "dark");
-  else root.removeAttribute("data-theme");
+function applyTheme(theme: "light" | "dark") {
+  params.theme = theme;
+  root.setAttribute("data-theme", theme);
   localStorage.setItem("theme", theme);
   minical.changeTheme(theme);
+  pane?.refresh();
+}
+
+// A stand-in for a week view: a picked day becomes the marked day and, with the range on,
+// its first day
+let rangeStart = new Date();
+const applyRange = () => {
+  if (!params.range) return minical.setRange(null);
+  const end = new Date(
+    rangeStart.getFullYear(),
+    rangeStart.getMonth(),
+    rangeStart.getDate() + params.rangeDays,
+  );
+  minical.setRange({ start: rangeStart, end });
+};
+const moveRange = (days: number) => {
+  rangeStart = new Date(
+    rangeStart.getFullYear(),
+    rangeStart.getMonth(),
+    rangeStart.getDate() + days,
+  );
+  applyRange();
+};
+
+container.addEventListener(DAY_PICK_EVENT, (e) => {
+  const { date } = (e as CustomEvent<DayPickDetail>).detail;
+  say(`day-pick ${stamp(date)}`);
+  minical.setMarkedDay(date);
+  rangeStart = date;
+  applyRange();
 });
-on("locale", "change", (el) => {
-  if (el.value === "default") minical.setLocale();
-  else minical.setLocale(el.value, labelSets[el.value]);
+container.addEventListener(MONTH_CHANGE_EVENT, (e) => {
+  say(`month-change ${stamp((e as CustomEvent<MonthChangeDetail>).detail.month)}`);
 });
-on("collapsed", "change", (el) => minical.setCollapsed(el.checked));
-on("range", "change", (el) => {
-  rangeStart = el.checked ? new Date() : null;
-  minical.setRange(rangeStart ? rangeFrom(rangeStart) : null);
+
+// Controls
+// Own fixed container, as in cal's playground: it scrolls when the window is short
+const paneContainer = document.createElement("div");
+paneContainer.style.cssText =
+  "position:fixed;top:8px;right:8px;width:256px;z-index:1000;max-height:calc(100vh - 16px);overflow-y:auto;";
+document.body.appendChild(paneContainer);
+const pane = new Pane({ title: "Controls", container: paneContainer });
+applyTheme(params.theme);
+
+const view = pane.addFolder({ title: "View" });
+view
+  .addBinding(params, "theme", { options: { light: "light", dark: "dark" } })
+  .on("change", ({ value }) => applyTheme(value));
+// Stand-ins for a consumer's translations
+const labelSets: Record<string, Partial<MiniCalLabels>> = {
+  fr: { prevMonth: "Mois précédent", nextMonth: "Mois suivant", today: "Aujourd’hui" },
+  de: { prevMonth: "Vorheriger Monat", nextMonth: "Nächster Monat", today: "Heute" },
+  ja: { prevMonth: "前の月", nextMonth: "次の月", today: "今日" },
+};
+view
+  .addBinding(params, "locale", {
+    label: "language",
+    options: { default: "default", "en-US": "en-US", fr: "fr", de: "de", ja: "ja" },
+  })
+  .on("change", ({ value }) =>
+    minical.setLocale(value === "default" ? undefined : value, labelSets[value]),
+  );
+view.addButton({ title: "Today" }).on("click", () => minical.setMonth(new Date()));
+view.addButton({ title: "A year on" }).on("click", () => {
+  const { month } = minical;
+  minical.setMonth(new Date(month.getFullYear() + 1, month.getMonth(), 1));
 });
-on("range-next", "click", () => {
-  if (!rangeStart) return;
-  rangeStart = rangeFrom(rangeStart).end;
-  minical.setRange(rangeFrom(rangeStart));
-});
-on("mark-far", "click", () => {
+
+const marks = pane.addFolder({ title: "Marks" });
+marks.addBinding(params, "range").on("change", applyRange);
+marks
+  .addBinding(params, "rangeDays", { label: "range days", min: 1, max: 14, step: 1 })
+  .on("change", applyRange);
+marks.addButton({ title: "Range: back a week" }).on("click", () => moveRange(-7));
+marks.addButton({ title: "Range: on a week" }).on("click", () => moveRange(7));
+marks.addButton({ title: "Mark the 15th, three months on" }).on("click", () => {
   const now = new Date();
   minical.setMarkedDay(new Date(now.getFullYear(), now.getMonth() + 3, 15));
 });
-on("mark-clear", "click", () => minical.setMarkedDay(null));
+marks.addButton({ title: "Clear mark" }).on("click", () => minical.setMarkedDay(null));
+
+const events = pane.addFolder({ title: "Events" });
+events.addBinding(params, "log", { readonly: true, multiline: true, rows: 5, label: undefined });
 
 Object.assign(window, { minical });

@@ -20,7 +20,6 @@ el.addEventListener(DAY_PICK_EVENT, (e) => console.log(e.detail.date));
 
 minical.setMarkedDay(new Date(2026, 11, 24)); // ring a related day, paging to its month
 minical.setRange({ start: new Date(2026, 11, 14), end: new Date(2026, 11, 21) }); // end exclusive
-minical.setCollapsed(true); // just today's week; paging then moves a week at a time
 minical.setLocale("fr", { prevMonth: "Mois précédent", nextMonth: "Mois suivant", today: "Aujourd’hui" });
 
 // later:

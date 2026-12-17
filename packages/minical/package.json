@@ -25,6 +25,8 @@
     "prepublishOnly": "bun run build"
   },
   "devDependencies": {
+    "@tweakpane/core": "^2",
+    "tweakpane": "^4.0.5",
     "typescript": "^7.0.2",
     "vite": "^8.4.1"
   }

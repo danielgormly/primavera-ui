@@ -28,7 +28,6 @@ export interface MiniCalOptions {
   weekStart?: number; // first day of the week, 0 (Sunday) to 6 (Saturday); Monday if left out
   fixedWeeks?: boolean; // always draw six weeks so the height holds as months page by; default true
   monthFormat?: MonthFormat; // "Nov 2026" (short, the default) or "November 2026" (long)
-  collapsed?: boolean; // start as a single week (today's), see setCollapsed(); default false
 }
 
 // Days to shade as one band. Same shape as @primavera-ui/cal's VisibleRange, so a
@@ -112,7 +111,6 @@ export class PrimaveraMiniCal {
   monthFormat: MonthFormat;
   month: Date; // first day of the month shown
   focusedDay: Date; // the grid's one tabbable day, which the arrow keys move
-  collapsed: boolean; // one week (the focused day's) rather than the month, see setCollapsed()
   markedDay: string | null = null; // day stamp
   range: { from: string; to: string } | null = null; // day stamps, inclusive
   destroyed = false;
@@ -145,15 +143,10 @@ export class PrimaveraMiniCal {
     this.weekStart = weekStart;
     this.fixedWeeks = options.fixedWeeks ?? true;
     this.monthFormat = options.monthFormat ?? "short";
-    this.collapsed = options.collapsed ?? false;
     const now = new Date();
     this.month = startOfMonth(options.month ?? now);
     // Today when its month is the one shown, else the month's first day
     this.focusedDay = sameMonth(now, this.month) ? startOfDay(now) : this.month;
-    if (this.collapsed) {
-      this.focusedDay = startOfDay(now);
-      this.month = startOfMonth(now);
-    }
   }
 
   mount = (container: HTMLElement) => {
@@ -166,7 +159,6 @@ export class PrimaveraMiniCal {
     const root = document.createElement("div");
     root.id = this.id;
     root.className = `primavera-minical ${this.theme}`;
-    root.toggleAttribute("data-collapsed", this.collapsed);
     this.root = root;
 
     // Header
@@ -248,17 +240,6 @@ export class PrimaveraMiniCal {
     if (date) this.reveal(date);
     this.render();
   }
-  // Collapses the grid to a single week, or opens it back out to the month. Collapsing goes
-  // to today's week. While collapsed the paging buttons move a week at a time, and opening
-  // out shows the month of the week it was on.
-  setCollapsed(collapsed: boolean) {
-    if (collapsed === this.collapsed) return;
-    this.collapsed = collapsed;
-    this.root?.toggleAttribute("data-collapsed", collapsed);
-    if (collapsed) this.focusedDay = startOfDay(new Date());
-    this.renderLabels();
-    this.showMonth(this.focusedDay);
-  }
   // Shades `start` up to (not including) `end` as one band; null clears it. When the band's
   // first day changes to one outside the month shown, pages to its month, so a month paged
   // to by hand holds until then. While a range is set, today's week isn't banded.
@@ -338,31 +319,17 @@ export class PrimaveraMiniCal {
       );
     }
   }
-  // A month, or collapsed a week (which the focused day carries)
   private page(by: number) {
-    if (this.collapsed) this.moveFocus(shiftDate(this.focusedDay, { day: 7 * by }));
-    else this.showMonth(shiftDate(this.month, { month: by }));
+    this.showMonth(shiftDate(this.month, { month: by }));
   }
-  // Moves the tabbable day, paging to its month (collapsed: its week) when it leaves the one shown
+  // Moves the tabbable day, paging to its month when it leaves the one shown
   private moveFocus(day: Date) {
     this.focusedDay = day;
     this.showMonth(day);
   }
-  // Brings a day the host pointed at into view, if it isn't
+  // Brings the month of a day the host pointed at into view, if it isn't
   private reveal(date: Date) {
-    if (this.collapsed) {
-      if (this.inShownWeek(date)) return;
-      this.focusedDay = startOfDay(date);
-    } else if (sameMonth(date, this.month)) return;
-    this.showMonth(date);
-  }
-  // First day of the week shown while collapsed
-  private shownWeek() {
-    return shiftDate(this.focusedDay, { day: -daysIntoWeek(this.focusedDay, this.weekStart) });
-  }
-  private inShownWeek(date: Date) {
-    const days = Math.round((startOfDay(date).valueOf() - this.shownWeek().valueOf()) / 864e5);
-    return days >= 0 && days < 7;
+    if (!sameMonth(date, this.month)) this.showMonth(date);
   }
   private focusCell() {
     // The viewport would otherwise scroll a day that is still sliding in into view
@@ -373,15 +340,13 @@ export class PrimaveraMiniCal {
 
   // --- Sliding ---
 
-  // Puts the month's weeks (collapsed: the one week) in the viewport. With `animate`, the strip
-  // slides from wherever it is now (mid-slide included) to them, holding the weeks it passes
-  // until it lands; nothing happens if it is already on them or heading there.
+  // Puts the month's weeks in the viewport. With `animate`, the strip slides from wherever it
+  // is now (mid-slide included) to them, holding the weeks it passes until it lands; nothing
+  // happens if it is already on them or heading there.
   private layout(animate: boolean) {
     const { strip, viewport } = this;
     if (!strip || !viewport) return;
-    const target = this.collapsed
-      ? [this.shownWeek()]
-      : monthWeeks(this.month, this.weekStart, this.fixedWeeks).map((week) => week[0]);
+    const target = monthWeeks(this.month, this.weekStart, this.fixedWeeks).map((week) => week[0]);
     const key = target.map(dayStamp).join();
     if (animate && key === this.windowKey) return;
     this.windowKey = key;
@@ -578,33 +543,24 @@ export class PrimaveraMiniCal {
     const now = new Date();
     const next = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
     this.midnightTimeout = setTimeout(() => {
-      this.rollover();
+      this.render();
       this.scheduleMidnight();
     }, next.valueOf() - now.valueOf() + 50);
   }
   // Timers stall while a machine sleeps: catch up when the page is looked at again
   private onVisibilityChange = () => {
     if (document.visibilityState !== "visible") return;
-    if (dayStamp(new Date()) !== this.today) this.rollover();
+    if (dayStamp(new Date()) !== this.today) this.render();
     this.scheduleMidnight();
   };
-  // A new day. Collapsed on what was today's week, follow today into its new one.
-  private rollover() {
-    const now = startOfDay(new Date());
-    if (this.collapsed && this.today && this.inShownWeek(parseDayStamp(this.today))) {
-      if (!this.inShownWeek(now)) this.focusedDay = now;
-      this.showMonth(this.focusedDay);
-    } else this.render();
-  }
 
   // --- Drawing ---
 
   // The words that only change with the language
   private renderLabels() {
     if (!this.root) return;
-    const { labels, collapsed } = this;
-    this.prevButton!.setAttribute("aria-label", collapsed ? labels.prevWeek : labels.prevMonth);
-    this.nextButton!.setAttribute("aria-label", collapsed ? labels.nextWeek : labels.nextMonth);
+    this.prevButton!.setAttribute("aria-label", this.labels.prevMonth);
+    this.nextButton!.setAttribute("aria-label", this.labels.nextMonth);
     this.todayButton!.setAttribute("aria-label", this.labels.today);
     this.todayButton!.title = this.labels.today;
     this.headCells.forEach((th, i) => {
@@ -625,8 +581,7 @@ export class PrimaveraMiniCal {
     const focused = dayStamp(this.focusedDay);
     const { range, markedDay } = this;
     this.label!.textContent = getMonthLabel(this.month, this.monthFormat, this.locale);
-    // Offered while today is out of view
-    this.todayButton!.hidden = this.collapsed ? this.inShownWeek(now) : sameMonth(this.month, now);
+    this.todayButton!.hidden = sameMonth(this.month, now);
 
     // Every row in the strip, so the weeks sliding out keep their marks until they are gone
     for (const row of this.rows) {

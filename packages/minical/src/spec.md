@@ -37,23 +37,6 @@ slides the weeks vertically (later months come up from below) rather than swappi
 - Without `fixedWeeks` the grid's height eases to the new month's week count alongside.
 - Days are live throughout a slide. The grid doesn't respond to wheel or touch scrolling (yet).
 
-## Collapsed
-
-`setCollapsed(true)` (or the `collapsed` option) shrinks the grid to a single week; the
-header and weekday headings stay.
-
-- Collapsing goes to today's week, whatever month was shown. The grid's height eases down
-  as the weeks slide today's to the top.
-- The week shown is the focused day's. The paging buttons move a week at a time (named by
-  the `prevWeek` / `nextWeek` labels), `↑` / `↓` likewise; the other keys are unchanged.
-- The month label is the focused day's month; the week's days from another month are dimmed.
-- The today button shows while the week isn't today's, and returns to it.
-- A marked day or a range's new first day outside the week shown brings its week in.
-  `setMonth` shows the week the focused day lands on in that month.
-- Collapsed on today's week at midnight on the week's last day, the next week slides in.
-- Opening out shows the month of the week it was on, around that week.
-- The host owns the toggle: there is no collapse control in the header.
-
 ## Marks
 
 - **Today** is filled. It rolls over at local midnight (and when a hidden page is shown again).
@@ -107,12 +90,9 @@ Moving the focused day out of the month shown pages to its month.
     Anything else throws a `RangeError`.
   - `fixedWeeks?: boolean`: always draw six weeks. Default `true`.
   - `monthFormat?: "short" | "long"`: `Nov 2026` or `November 2026`. Default `"short"`.
-  - `collapsed?: boolean`: start collapsed to today's week (`month` is then ignored).
-    Default `false`.
 - `mount(container: HTMLElement)`: appends the root `div.primavera-minical` to the container.
 - `setMonth(date: Date)`: shows the month `date` falls in.
 - `setMarkedDay(date: Date | null)`
-- `setCollapsed(collapsed: boolean)`: see Collapsed. `collapsed: boolean` reads it.
 - `setRange(range: { start: Date; end: Date } | null)`: `end` is exclusive, the day after the
   last. The same shape as `@primavera-ui/cal`'s visible range, so a `cal-range-change`
   detail can be passed straight in.
@@ -140,9 +120,8 @@ English until `setLocale(locale, labels?)` is called.
   own order, and the weekday headings. The short month is cut to three letters and loses any
   period (`sept.` → `sep`); weekday headings are cut to two. A malformed tag throws a
   `RangeError` and changes nothing.
-- `labels` are the calendar's own words: `prevMonth`, `nextMonth`, `prevWeek`, `nextWeek`
-  (the paging buttons, the last two while collapsed) and `today` (accessible names of the
-  header buttons; `today` is also its tooltip). Any left out are English, whatever was
+- `labels` are the calendar's own words: `prevMonth`, `nextMonth`, `today` (accessible names
+  of the header buttons; `today` is also its tooltip). Any left out are English, whatever was
   set before.
 - `setLocale()` restores English.
 
@@ -166,8 +145,7 @@ theme's defaults:
 
 State is exposed as data attributes for further styling: `data-today`, `data-marked`,
 `data-outside` and `data-date` (`YYYY-MM-DD`) on `.minical-day`; `data-in-range`,
-`data-range-start`, `data-range-end` on `.minical-cell`; `data-current-week` on `.minical-row`;
-`data-collapsed` on the root.
+`data-range-start`, `data-range-end` on `.minical-cell`; `data-current-week` on `.minical-row`.
 
 A week row is 26px tall. The slide depends on it: restyle within it rather than resizing it.
 

@@ -4,16 +4,12 @@
 export interface MiniCalLabels {
   prevMonth: string; // accessible name of the previous month button
   nextMonth: string; // accessible name of the next month button
-  prevWeek: string; // the same two buttons while collapsed to a week
-  nextWeek: string;
-  today: string; // accessible name and tooltip of the back-to-today button
+  today: string; // accessible name and tooltip of the back-to-this-month button
 }
 
 export const defaultLabels: MiniCalLabels = {
   prevMonth: "Previous month",
   nextMonth: "Next month",
-  prevWeek: "Previous week",
-  nextWeek: "Next week",
   today: "Today",
 };
 
