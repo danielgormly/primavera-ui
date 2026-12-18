@@ -78,6 +78,7 @@ export class PrimaveraCal {
   labels: CalLabels = defaultLabels;
   resized = false;
   scrollbarXHidden = false;
+  pills = true; // the colour bar on each event's left edge, see setPills
   TIME_FONT_SIZE = 11;
   lastAction: number = performance.now();
   autoscrolling = false;
@@ -122,6 +123,7 @@ export class PrimaveraCal {
     // Scrollable area
     container.id = this.id;
     container.classList.add(this.theme);
+    container.toggleAttribute("data-no-pills", !this.pills);
     const scrollable = document.createElement("div");
     scrollable.className = "scrollable";
     // Scrolling content (empty)
@@ -495,6 +497,11 @@ export class PrimaveraCal {
     this.transform.daysVisible = count;
     this.resized = true;
     this.act();
+  }
+  // Shows or hides the pill: the colour bar on each event's left edge. Before or after mount.
+  setPills(visible: boolean) {
+    this.pills = visible;
+    this.container?.toggleAttribute("data-no-pills", !visible);
   }
   // Hides the horizontal scrollbar while keeping horizontal scrolling. Per-axis scrollbar CSS isn't
   // cross-browser, so the scrollable is made taller by the scrollbar's height and the overflow clipped.

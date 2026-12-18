@@ -271,6 +271,10 @@ export function createCalStyleTag(instanceId: string) {
       hyphens: auto;
       font-weight: 500;
     }
+    /* Times sit back from the title, in timed events and all-day pills alike */
+    #${instanceId} .event-time {
+      opacity: 0.75;
+    }
     /* Clipped to the whole lines that fit (--lines, set by EventEl), so no line shows cut off */
     #${instanceId} .event-text {
       height: calc(var(--lines) * ${EVENT_LINE_PX}px);
@@ -357,7 +361,6 @@ export function createCalStyleTag(instanceId: string) {
       flex: none;
     }
     #${instanceId} .task.done .event-title, #${instanceId} .task.done .all-day-event-title {
-      text-decoration: line-through;
       opacity: 0.6;
     }
     #${instanceId} .tz-button {
@@ -434,7 +437,6 @@ export function createCalStyleTag(instanceId: string) {
       min-width: 0;
       overflow: hidden;
       margin-left: 0.5em;
-      opacity: 0.7;
     }
     #${instanceId} .all-day-event-count {
       position: absolute;
@@ -694,6 +696,8 @@ export function createColoursStyleTag(
   // The light scheme's selected colour, which the dark pill uses too (see --event-pill)
   for (const [key, scheme] of Object.entries(lightScheme)) {
     if (scheme.selected) eventColoursCSS += `#${instanceId}.dark .col_${key} { --event-light-accent: ${scheme.selected}; }`;
+    // A pill colour given outright, in place of the derived one, in both themes
+    if (scheme.pill) eventColoursCSS += `#${instanceId} .col_${key} { --event-pill-set: ${scheme.pill}; }`;
   }
   const ev = (theme: string, state = "") =>
     `#${instanceId}.${theme} .event${state}, #${instanceId}.${theme} .all-day-event${state}`;
@@ -703,37 +707,38 @@ export function createColoursStyleTag(
       /* Text is tinted 30% towards the bg it sits on, here and when selected */
       color: color-mix(in oklab, var(--event-text), var(--event-bg) 30%);
     }
-    /* Accent: the scheme's selected colour, else derived from the bg. It colours the selected
-       bg and, in light mode, the pill. */
+    /* Accent: the scheme's selected colour, else derived from the bg. The pill is made from it. */
     ${ev("light")} { --event-accent: var(--event-selected-bg, oklch(from var(--event-bg) calc(l - 0.08) calc(c * 2.5) h)); }
     ${ev("dark")} { --event-accent: var(--event-selected-bg, oklch(from var(--event-bg) calc(l + 0.08) calc(c * 1.5) h)); }
     /* Pill: a fuller version of the accent (darker, 2.5x the chroma). In dark mode the accent
        is a greyed wash, so the pill starts from the light scheme's accent instead, and is the
-       same colour in both themes. */
+       same colour in both themes. A light scheme's own pill colour replaces it (--event-pill-set). */
     #${instanceId} .event, #${instanceId} .all-day-event {
-      --event-pill: oklch(from var(--_pill-from) calc(l - 0.12) calc(c * 2.5) h);
+      --event-pill: var(--event-pill-set, oklch(from var(--_pill-from) calc(l - 0.12) calc(c * 2.5) h));
     }
     ${ev("light")} { --_pill-from: var(--event-accent); }
     ${ev("dark")} { --_pill-from: var(--event-light-accent, var(--event-accent)); }
     /* Hover: a touch brighter. Light bgs are near white already, so they need a bigger mix to register */
     ${ev("dark", ":hover")} { background: color-mix(in oklab, var(--event-bg), white 10%); }
     ${ev("light", ":hover")} { background: color-mix(in oklab, var(--event-bg), white 45%); }
-    /* Selected: the accent bg, tinged blue, with a 2px blue outline (the drag target's blue), drawn inside
-       the event so neither its own clipping nor the column's cuts it off. The text keeps the
-       ink colour unless the scheme overrides it.
+    /* Selected: flooded with the pill colour, with a 2px blue outline (the drag target's blue)
+       drawn inside the event so neither its own clipping nor the column's cuts it off.
+       The pill is a bright colour in both themes, so the text is dark in both (dark mode's
+       white wouldn't read on it) unless the scheme overrides it, tinted like unselected text.
        Declared after :hover at equal specificity, so it wins while hovered too. */
     ${ev("light", ".selected")}, ${ev("dark", ".selected")} {
-      background: color-mix(in oklab, var(--event-accent), #3b82f6 20%); /* a blue tinge */
-      color: color-mix(in oklab, var(--event-selected-text, var(--event-text)), var(--event-accent) 30%);
+      background: var(--event-pill);
       box-shadow: inset 0 0 0 2px #3b82f6;
     }
+    ${ev("light", ".selected")} { color: color-mix(in oklab, var(--event-selected-text, var(--event-text)), var(--event-pill) 30%); }
+    ${ev("dark", ".selected")} { color: color-mix(in oklab, var(--event-selected-text, #000), var(--event-pill) 30%); }
     /* A timed event's outer px is its border (normally the gap colour), so the outline takes
        that and only 1px of the inside, staying clear of the text */
     #${instanceId}.light .event.selected, #${instanceId}.dark .event.selected {
       border-color: #3b82f6;
       box-shadow: inset 0 0 0 1px #3b82f6;
     }
-    /* The bar would cover the outline's left edge, so it goes while selected */
+    /* The bar is the fill's own colour now, and would only cover the outline's left edge */
     #${instanceId} .event.selected::before, #${instanceId} .all-day-event.selected::before {
       display: none;
     }
@@ -746,6 +751,17 @@ export function createColoursStyleTag(
       bottom: 0;
       width: 3px; /* flush; the event's rounded overflow clips its corners */
       background: var(--event-pill);
+    }
+    /* cal.setPills(false): no bar, and the text moves into the space it cleared */
+    #${instanceId}[data-no-pills] .event::before, #${instanceId}[data-no-pills] .all-day-event::before {
+      display: none;
+    }
+    #${instanceId}[data-no-pills] .event, #${instanceId}[data-no-pills] .all-day-event {
+      padding-left: 0.25em;
+    }
+    /* Softer than the colour itself; the selected fill keeps the full colour */
+    #${instanceId} .event::before, #${instanceId} .all-day-event::before {
+      opacity: 0.5;
     }
   `;
   style.textContent = eventColoursCSS;

@@ -68,20 +68,23 @@ export const darkScheme: ColourScheme = {
  *
  * Each colour starts from a real Riso drum ink, except purple (a chosen periwinkle) and
  * graphite (pencil lead). In light mode the event is a clean, bright pastel of the
- * ink (OKLCH lightness ~0.95) with black text, and selecting it prints a heavier tint
- * (the pill, in both themes, is a fuller version of that tint, see css.ts). In dark mode the
- * event is a darker version of the tint with white text: its hue and 20% of its chroma at
- * OKLCH lightness 0.33, or 0.45 when selected.
+ * ink (OKLCH lightness ~0.95) with black text. Each scheme's `selected` is a heavier tint
+ * of it: the pill is a fuller version of the light scheme's tint, and a selected event is
+ * flooded with that pill colour, in both themes (see css.ts). In dark mode the event is a
+ * darker version of the tint with white text: its hue and 20% of its chroma at OKLCH
+ * lightness 0.33. The dark schemes' `selected` (lightness 0.45) is only a fallback, for a
+ * light scheme without one.
  *
- * Values are pre-computed in OKLCH (fixed lightness per role, ink hue kept) and all
- * pass WCAG AA: text on bg is 7:1 or better (light mode is 13:1+), and the same text on the selected bg is
- * 4.5:1 or better. `selectedText` is there for any scheme that needs to override it.
+ * Values are pre-computed in OKLCH (fixed lightness per role, ink hue kept). Unselected text
+ * on its bg is 7:1 or better before the 30% text tint in css.ts. `selectedText` is there for
+ * any scheme that needs to override the selected text.
  */
 export interface EventColorScheme {
   bg: RGBA;
   text: RGBA;
-  selected?: RGBA; // Selected bg; derived from bg when omitted (see css.ts)
-  selectedText?: RGBA; // Text on the selected bg; keeps `text` when omitted
+  selected?: RGBA; // Tint the pill and selected fill are made from (the light scheme's is used in both themes); derived from bg when omitted (see css.ts)
+  pill?: RGBA; // Pill and selected fill, given outright; the light scheme's is used in both themes
+  selectedText?: RGBA; // Text on the selected fill; when omitted, `text` in light mode and black in dark
 }
 
 export type EventColour =
@@ -120,7 +123,7 @@ ink("green", "Riso Green #00A95C",
   { bg: new RGBA(229, 255, 226), text: new RGBA(0, 0, 0), selected: new RGBA(189, 231, 198) },
   { bg: new RGBA(48, 56, 50), text: new RGBA(255, 255, 255), selected: new RGBA(80, 88, 81) });
 ink("yellow", "Riso Yellow #FFE800 (30% tint: yellow vanishes at 16%)",
-  { bg: new RGBA(255, 251, 213), text: new RGBA(0, 0, 0), selected: new RGBA(255, 248, 184) },
+  { bg: new RGBA(255, 251, 213), text: new RGBA(0, 0, 0), selected: new RGBA(255, 248, 184), pill: new RGBA(255, 236, 79) },
   { bg: new RGBA(55, 54, 42), text: new RGBA(255, 255, 255), selected: new RGBA(87, 86, 73) });
 ink("orange", "Riso Orange #FF6C2F",
   { bg: new RGBA(255, 235, 221), text: new RGBA(0, 0, 0), selected: new RGBA(254, 213, 195) },

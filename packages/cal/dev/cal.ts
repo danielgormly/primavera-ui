@@ -205,6 +205,7 @@ const params = {
     | "dark",
   daysVisible: cal.transform.daysVisible,
   hideScrollbarX: false,
+  pills: true,
   timeFormat: cal.timeFormat,
   locale: "default",
   events: eventCount,
@@ -269,6 +270,7 @@ view
   .on("change", ({ value }) =>
     cal.setLocale(value === "default" ? undefined : value, labelSets[value]),
   );
+view.addBinding(params, "pills").on("change", ({ value }) => cal.setPills(value));
 view
   .addBinding(params, "hideScrollbarX", { label: "hide x scroll" })
   .on("change", ({ value }) => cal.setScrollbarXHidden(value));

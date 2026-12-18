@@ -38,7 +38,7 @@ The all-day row shows events with `allDay: true` and timed events lasting **24 h
 more** (elapsed). A long timed event covers every day it touches, whole. Resizing a timed
 event is capped just under 24 hours so it can't jump into the row mid-resize.
 
-- Timed events in the row show their start and end times after the title (`10:00–14:00`).
+- Timed events in the row show their start and end times after the title (`10:00-14:00`).
   The columns already show the days. When space runs out, the times are cut off before the title.
 - Pills resize from their left (start) and right (end) edges by whole calendar days. A timed
   event keeps its wall-clock times. The edge stops at the shortest length that keeps the event
@@ -87,7 +87,7 @@ starting from the column flush against the time column. Scrolling snaps to day c
 `cal.timeFormat` is `"24hr"` (default) or `"12hr"`; change it with `cal.setTimeFormat()`. It
 applies to every time shown: hour labels (`13:00` / `1pm`), the now marker, and event, draft
 and drag/resize labels. 12hr times drop `:00` on the hour (`2pm`, `2:30pm`). A 12hr range
-under 12 hours drops a meridiem the start shares with the end (`9–10:30am`, but `11am–1pm`).
+under 12 hours drops a meridiem the start shares with the end (`9-10:30am`, but `11am-1pm`).
 
 ## Language
 
@@ -107,6 +107,12 @@ The calendar is English until `cal.setLocale(locale, labels?)` is called, before
 - English locales shorten the weekday to two letters (`Mo`), as `Intl` has no such form.
 - The time format is separate (`cal.setTimeFormat()`), and 12hr times keep `am` / `pm`.
 - Weekends stay Saturday and Sunday. Event titles are the consumer's.
+
+## Pills
+
+Each event has a pill: a bar in its colour along its left edge. `cal.setPills(false)` hides
+the bar, before or after mount, and the text moves into the space it cleared. A selected
+event is still filled with its pill colour.
 
 ## Creating events
 
@@ -157,7 +163,7 @@ makes it a regular event. A task is placed like any other event: timed, or all-d
   Segments that continue from a previous day show no title, so they show no checkbox.
 - Tasks carry a `task` class, and `done` tasks also a `done` class, on the event element
   (`.event` / `.all-day-event`), for consumer styling. By default a done task's title is
-  struck through and dimmed.
+  dimmed.
 - The checkbox is `role="checkbox"` with `aria-checked`, labelled with the event title.
 - **Pressing** the checkbox does nothing else: no drag, resize or draft, and the selection
   and any open draft are left as they are. It takes priority over the start resize zone it

@@ -44,4 +44,8 @@ html[data-theme="dark"] #cal { --cal-bg: #0b0d10; }
 
 `--cal-bg` must be opaque. Sticky headers fill with it to cover events that scroll underneath, and event borders use it to leave a gap between overlapping events.
 
+## Pills
+
+Each event has a pill: a bar in its colour along its left edge. `cal.setPills(false)` hides them, before or after mount; `cal.setPills(true)` brings them back.
+
 MIT © Daniel Gormly

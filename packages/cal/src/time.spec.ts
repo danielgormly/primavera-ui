@@ -116,17 +116,17 @@ describe("time formats", () => {
   const at = (h: number, m = 0) => new Date(2026, 11, 4, h, m).valueOf();
   test("24hr", () => {
     expect(getTime(at(9, 5))).toBe("09:05");
-    expect(getTimeRange(at(8), at(10, 30))).toBe("08:00–10:30");
+    expect(getTimeRange(at(8), at(10, 30))).toBe("08:00-10:30");
     expect(getHourLabel(13)).toBe("13:00");
   });
   test("12hr", () => {
     expect(getTime(at(0), true)).toBe("12am");
     expect(getTime(at(12), true)).toBe("12pm");
     expect(getTime(at(14, 30), true)).toBe("2:30pm");
-    expect(getTimeRange(at(9), at(10, 30), true)).toBe("9–10:30am");
-    expect(getTimeRange(at(11), at(13), true)).toBe("11am–1pm");
+    expect(getTimeRange(at(9), at(10, 30), true)).toBe("9-10:30am");
+    expect(getTimeRange(at(11), at(13), true)).toBe("11am-1pm");
     // A long range keeps both meridiems, even when they match
-    expect(getTimeRange(at(9), at(9) + 864e5 + 36e5, true)).toBe("9am–10am");
+    expect(getTimeRange(at(9), at(9) + 864e5 + 36e5, true)).toBe("9am-10am");
     expect(getHourLabel(12, true)).toBe("12pm");
     expect(getHourLabel(24, true)).toBe("12am");
     expect(getHourLabel(1, true)).toBe("1am");

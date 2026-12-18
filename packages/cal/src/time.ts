@@ -124,16 +124,16 @@ export function getTime(dateNum: number, hour12 = false) {
   return `${hours % 12 || 12}${mins}${hours < 12 ? "am" : "pm"}`;
 }
 
-// "08:00–10:00" / "8–10am" (en dash). In 12hr the start drops a meridiem it shares with the
+// "08:00-10:00" / "8-10am" (hyphen: shorter than an en dash, in the narrow columns). In 12hr the start drops a meridiem it shares with the
 // end, unless the range is long enough for that to be ambiguous.
 export function getTimeRange(start: number, end: number, hour12 = false) {
   const from = getTime(start, hour12);
   const to = getTime(end, hour12);
-  if (!hour12) return `${from}–${to}`;
+  if (!hour12) return `${from}-${to}`;
   const sameHalf =
     new Date(start).getHours() < 12 === new Date(end).getHours() < 12;
   const short = end - start < oneDayMs / 2;
-  return sameHalf && short ? `${from.slice(0, -2)}–${to}` : `${from}–${to}`;
+  return sameHalf && short ? `${from.slice(0, -2)}-${to}` : `${from}-${to}`;
 }
 
 // Hour column label for the line at `hour` (1–24) e.g. "13:00" / "1pm"

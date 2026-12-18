@@ -123,6 +123,7 @@ cal.container.addEventListener(EVENT_CREATE_INTENT, (e) => {
     daysVisible: 7,
     timeFormat: "24hr" as "24hr" | "12hr",
     hideScrollbarX: false,
+    pills: true,
     colours: "all" as "all" | (typeof eventColours)[number],
     events: 500,
     seed: 1,
@@ -150,6 +151,7 @@ cal.container.addEventListener(EVENT_CREATE_INTENT, (e) => {
     cal.changeTheme(pageTheme());
     cal.setTimeFormat(params.timeFormat);
     cal.setScrollbarXHidden(params.hideScrollbarX);
+    cal.setPills(params.pills);
     if (fps) cal.enableStats(fps);
     // Stands in for the app's store: intents are applied and flow back into the db
     cal.container!.addEventListener(EVENT_DELETE_INTENT, (e) => {
@@ -181,6 +183,7 @@ cal.container.addEventListener(EVENT_CREATE_INTENT, (e) => {
   view
     .addBinding(params, "timeFormat", { label: "time", options: { "24hr": "24hr", "12hr": "12hr" } })
     .on("change", ({ value }) => cal.setTimeFormat(value));
+  view.addBinding(params, "pills").on("change", ({ value }) => cal.setPills(value));
   view
     .addBinding(params, "hideScrollbarX", { label: "hide x scroll" })
     .on("change", ({ value }) => cal.setScrollbarXHidden(value));
