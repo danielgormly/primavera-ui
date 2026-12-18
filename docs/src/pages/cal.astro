@@ -33,7 +33,7 @@ db.upsert([
     start: new Date("2026-04-27T09:00:00"),
     end: new Date("2026-04-27T09:30:00"),
     allDay: false,
-    color: "blue",
+    color: "purple",
   },
 ]);
 db.ready = true;
@@ -52,7 +52,7 @@ cal.container.addEventListener(EVENT_DELETE_INTENT, (e) => {
 });
 cal.container.addEventListener(EVENT_CREATE_INTENT, (e) => {
   const { start, end, allDay, title } = e.detail;
-  db.upsert({ id: crypto.randomUUID(), title: title ?? "", start, end, allDay, color: "blue" });
+  db.upsert({ id: crypto.randomUUID(), title: title ?? "", start, end, allDay, color: "purple" });
 });`} lang="js" />
 </Layout>
 
@@ -123,7 +123,7 @@ cal.container.addEventListener(EVENT_CREATE_INTENT, (e) => {
     daysVisible: 7,
     timeFormat: "24hr" as "24hr" | "12hr",
     hideScrollbarX: false,
-    colours: "all" as "all" | "graphite",
+    colours: "all" as "all" | (typeof eventColours)[number],
     events: 500,
     seed: 1,
   };
@@ -131,7 +131,7 @@ cal.container.addEventListener(EVENT_CREATE_INTENT, (e) => {
 
   const pageTheme = () =>
     document.documentElement.getAttribute("data-theme") === "dark" ? "dark" : "light";
-  const colour = (c: string) => (params.colours === "graphite" ? "graphite" : c);
+  const colour = (c: string) => (params.colours === "all" ? c : params.colours);
 
   const container = document.getElementById("cal-demo") as HTMLDivElement;
   let cal: PrimaveraCal; // assigned by buildCal below
@@ -162,7 +162,7 @@ cal.container.addEventListener(EVENT_CREATE_INTENT, (e) => {
     });
     cal.container!.addEventListener(EVENT_CREATE_INTENT, (e) => {
       const { start, end, allDay, title } = (e as CustomEvent<EventCreateIntentDetail>).detail;
-      db.upsert({ id: crypto.randomUUID(), title: title ?? "", start, end, allDay, color: colour("blue") });
+      db.upsert({ id: crypto.randomUUID(), title: title ?? "", start, end, allDay, color: colour("purple") });
     });
     draftEditor.attach(cal);
   }
@@ -198,7 +198,9 @@ cal.container.addEventListener(EVENT_CREATE_INTENT, (e) => {
   };
   const data = pane.addFolder({ title: "Data" });
   data
-    .addBinding(params, "colours", { options: { all: "all", graphite: "graphite" } })
+    .addBinding(params, "colours", {
+      options: Object.fromEntries(["all", ...eventColours].map((c) => [c, c])),
+    })
     .on("change", scheduleRebuild);
   data
     .addBinding(params, "events", { label: "random", min: 0, max: 50000, step: 50 })
@@ -284,12 +286,12 @@ cal.container.addEventListener(EVENT_CREATE_INTENT, (e) => {
       [0, 11, 0.5, "Quarterly planning review with the product and design teams", "cornflower"],
       [0, 13, 0.75, "Lunch with Alex to talk about the onboarding redesign", "orange"],
       [0, 15, 1, "Customer interview: enterprise billing pain points and renewals", "red"],
-      [1, 10, 1.5, "Architecture deep dive on the sync engine and offline conflict resolution", "kraft"],
-      [1, 14, 2, "Hiring panel debrief for the senior frontend engineer role", "blue"],
+      [1, 10, 1.5, "Architecture deep dive on the sync engine and offline conflict resolution", "green"],
+      [1, 14, 2, "Hiring panel debrief for the senior frontend engineer role", "purple"],
       [2, 9, 0.25, "Quick check-in about the release candidate before it goes out", "green"],
     ] as const;
     return [
-      { id: "s-1", title: "Standup", start: at(0, 9), end: at(0, 9.5), allDay: false, color: colour("blue") },
+      { id: "s-1", title: "Standup", start: at(0, 9), end: at(0, 9.5), allDay: false, color: colour("purple") },
       { id: "s-2", title: "Conference", start: today, end: days(2), allDay: true, color: colour("yellow") },
       // Timed but over 24h, so it sits in the all-day row
       { id: "s-3", title: "Offsite", start: at(3, 10), end: at(4, 14), allDay: false, color: colour("green") },
@@ -311,7 +313,7 @@ cal.container.addEventListener(EVENT_CREATE_INTENT, (e) => {
   // Random events spread over a year either side of today; ~15% all-day
   function generateEvents(count: number, seed: number): CalendarEventConstructorProps[] {
     const rand = mulberry32(seed);
-    const palette = params.colours === "graphite" ? ["graphite"] : eventColours;
+    const palette = params.colours === "all" ? eventColours : [params.colours];
     const titles = [
       "Sync", "Review", "Lunch", "Planning", "1:1", "Focus", "Retro", "Call", "Demo",
       "Design review: new settings and account management flows",

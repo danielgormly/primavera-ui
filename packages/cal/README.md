@@ -19,7 +19,7 @@ db.upsert([
     start: new Date("2026-04-27T09:00:00"),
     end: new Date("2026-04-27T09:30:00"),
     allDay: false,
-    color: "blue",
+    color: "purple",
   },
 ]);
 db.ready = true;

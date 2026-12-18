@@ -37,7 +37,7 @@ export function createCalStyleTag(instanceId: string) {
     }
     #${instanceId}.dark {
       --_bg: var(--cal-bg, #121212);
-      --_weekend-bg: var(--cal-weekend-bg, color-mix(in oklab, var(--_bg), black 17%));
+      --_weekend-bg: var(--cal-weekend-bg, color-mix(in oklab, var(--_bg), black 9%));
       color: #a0a0a0;
       background: var(--_bg);
     }
@@ -191,15 +191,16 @@ export function createCalStyleTag(instanceId: string) {
     }
     #${instanceId} .time-grid-lines {
       position: absolute;
-      height: 1px;
+      height: 0.5px; /* a hairline on 2x+ screens; 1x screens round it to 1px, or blur it */
       width: 100%;
       pointer-events: none;
     }
+    /* Stronger than the 1px lines elsewhere (#f0f0f0 / #1e1e1e), to make up for the hairline */
     #${instanceId}.light .time-grid-lines {
-      background-color: #f0f0f0;
+      background-color: #e8e8e8;
     }
     #${instanceId}.dark .time-grid-lines {
-      background-color: #1e1e1e;
+      background-color: #252525;
     }
     #${instanceId} .day-events {
       position: absolute;
@@ -483,7 +484,7 @@ export function createCalStyleTag(instanceId: string) {
     /* Fainter everywhere but today's column, whose bar below stays solid */
     #${instanceId} .day:not(.today) .day-events::before,
     #${instanceId} .day:not(.today)::after {
-      opacity: 0.8;
+      opacity: 0.4;
     }
     /* Today's line: a 2px bar over the 1px line, with a short vertical tick centred on each of
        the column's dividers. The ticks are drawn by the day itself; today sits above its sibling
@@ -690,27 +691,53 @@ export function createColoursStyleTag(
   };
   schemeCSS("light", lightScheme);
   schemeCSS("dark", darkScheme);
+  // The light scheme's selected colour, which the dark pill uses too (see --event-pill)
+  for (const [key, scheme] of Object.entries(lightScheme)) {
+    if (scheme.selected) eventColoursCSS += `#${instanceId}.dark .col_${key} { --event-light-accent: ${scheme.selected}; }`;
+  }
   const ev = (theme: string, state = "") =>
     `#${instanceId}.${theme} .event${state}, #${instanceId}.${theme} .all-day-event${state}`;
   eventColoursCSS += `
     #${instanceId} .event, #${instanceId} .all-day-event {
       background: var(--event-bg);
-      color: var(--event-text);
+      /* Text is tinted 30% towards the bg it sits on, here and when selected */
+      color: color-mix(in oklab, var(--event-text), var(--event-bg) 30%);
     }
-    /* Accent: the scheme's selected colour, else derived from the bg. It colours both the
-       pill and the selected bg, so selecting an event floods it with its own pill colour. */
+    /* Accent: the scheme's selected colour, else derived from the bg. It colours the selected
+       bg and, in light mode, the pill. */
     ${ev("light")} { --event-accent: var(--event-selected-bg, oklch(from var(--event-bg) calc(l - 0.08) calc(c * 2.5) h)); }
     ${ev("dark")} { --event-accent: var(--event-selected-bg, oklch(from var(--event-bg) calc(l + 0.08) calc(c * 1.5) h)); }
+    /* Pill: a fuller version of the accent (darker, 2.5x the chroma). In dark mode the accent
+       is a greyed wash, so the pill starts from the light scheme's accent instead, and is the
+       same colour in both themes. */
+    #${instanceId} .event, #${instanceId} .all-day-event {
+      --event-pill: oklch(from var(--_pill-from) calc(l - 0.12) calc(c * 2.5) h);
+    }
+    ${ev("light")} { --_pill-from: var(--event-accent); }
+    ${ev("dark")} { --_pill-from: var(--event-light-accent, var(--event-accent)); }
     /* Hover: a touch brighter. Light bgs are near white already, so they need a bigger mix to register */
     ${ev("dark", ":hover")} { background: color-mix(in oklab, var(--event-bg), white 10%); }
     ${ev("light", ":hover")} { background: color-mix(in oklab, var(--event-bg), white 45%); }
-    /* Selected: keeps the ink text unless the scheme overrides it.
+    /* Selected: the accent bg, tinged blue, with a 2px blue outline (the drag target's blue), drawn inside
+       the event so neither its own clipping nor the column's cuts it off. The text keeps the
+       ink colour unless the scheme overrides it.
        Declared after :hover at equal specificity, so it wins while hovered too. */
     ${ev("light", ".selected")}, ${ev("dark", ".selected")} {
-      background: var(--event-accent);
-      color: var(--event-selected-text, var(--event-text));
+      background: color-mix(in oklab, var(--event-accent), #3b82f6 20%); /* a blue tinge */
+      color: color-mix(in oklab, var(--event-selected-text, var(--event-text)), var(--event-accent) 30%);
+      box-shadow: inset 0 0 0 2px #3b82f6;
     }
-    /* Bar flush along the left edge; disappears into the bg when selected, as they share a colour */
+    /* A timed event's outer px is its border (normally the gap colour), so the outline takes
+       that and only 1px of the inside, staying clear of the text */
+    #${instanceId}.light .event.selected, #${instanceId}.dark .event.selected {
+      border-color: #3b82f6;
+      box-shadow: inset 0 0 0 1px #3b82f6;
+    }
+    /* The bar would cover the outline's left edge, so it goes while selected */
+    #${instanceId} .event.selected::before, #${instanceId} .all-day-event.selected::before {
+      display: none;
+    }
+    /* Bar flush along the left edge; hidden when selected (see above) */
     #${instanceId} .event::before, #${instanceId} .all-day-event::before {
       content: "";
       position: absolute;
@@ -718,7 +745,7 @@ export function createColoursStyleTag(
       top: 0;
       bottom: 0;
       width: 3px; /* flush; the event's rounded overflow clips its corners */
-      background: var(--event-accent);
+      background: var(--event-pill);
     }
   `;
   style.textContent = eventColoursCSS;

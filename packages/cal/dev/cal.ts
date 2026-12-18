@@ -23,10 +23,12 @@ import { eventColours } from "../src/colours";
 const url = new URL(location.href);
 const eventCount = Number(url.searchParams.get("events") ?? 0);
 const seed = Number(url.searchParams.get("seed") ?? 1);
-// "all" spreads events across the palette; "graphite" previews a single-colour calendar
-const colourMode = url.searchParams.get("colours") === "graphite" ? "graphite" : "all";
-const colours = colourMode === "graphite" ? (["graphite"] as const) : eventColours;
-const pick = (c: (typeof eventColours)[number]) => (colourMode === "graphite" ? "graphite" : c);
+// "all" spreads events across the palette; a colour's name previews a single-colour calendar
+type Colour = (typeof eventColours)[number];
+const colourParam = url.searchParams.get("colours") as Colour;
+const colourMode: "all" | Colour = eventColours.includes(colourParam) ? colourParam : "all";
+const colours = colourMode === "all" ? eventColours : [colourMode];
+const pick = (c: Colour) => (colourMode === "all" ? c : colourMode);
 
 const db = new EventDB();
 const today = new Date();
@@ -39,7 +41,7 @@ db.upsert([
     start: new Date(today.valueOf() + 9 * 3600_000),
     end: new Date(today.valueOf() + 9.5 * 3600_000),
     allDay: false,
-    color: pick("blue"),
+    color: pick("purple"),
   },
   {
     id: "2",
@@ -100,8 +102,8 @@ db.upsert([
       [0, 11, 0.5, "Quarterly planning review with the product and design teams", "cornflower"],
       [0, 13, 0.75, "Lunch with Alex to talk about the onboarding redesign", "orange"],
       [0, 15, 1, "Customer interview: enterprise billing pain points and renewals", "red"],
-      [1, 10, 1.5, "Architecture deep dive on the sync engine and offline conflict resolution", "kraft"],
-      [1, 14, 2, "Hiring panel debrief for the senior frontend engineer role, plus next steps for the pipeline", "blue"],
+      [1, 10, 1.5, "Architecture deep dive on the sync engine and offline conflict resolution", "green"],
+      [1, 14, 2, "Hiring panel debrief for the senior frontend engineer role, plus next steps for the pipeline", "purple"],
       [2, 9, 0.25, "Quick check-in about the release candidate before it goes out", "green"],
     ] as const
   ).map(([day, hour, hours, title, color], i) => ({
@@ -136,7 +138,7 @@ cal.container!.addEventListener(EVENT_CHANGE_INTENT, (e) => {
 });
 cal.container!.addEventListener(EVENT_CREATE_INTENT, (e) => {
   const { start, end, allDay, title } = (e as CustomEvent<EventCreateIntentDetail>).detail;
-  db.upsert({ id: crypto.randomUUID(), title: title ?? "", start, end, allDay, color: pick("blue") });
+  db.upsert({ id: crypto.randomUUID(), title: title ?? "", start, end, allDay, color: pick("purple") });
 });
 // A real consumer would open its menu here; preventDefault() keeps the native one away
 cal.container!.addEventListener(EVENT_CONTEXT_MENU_EVENT, (e) => {
@@ -207,7 +209,7 @@ const params = {
   locale: "default",
   events: eventCount,
   seed,
-  colours: colourMode as "all" | "graphite",
+  colours: colourMode,
 };
 function applyTheme(theme: "light" | "dark") {
   params.theme = theme;
@@ -279,7 +281,9 @@ view.addButton({ title: "Today" }).on("click", () => cal.scrollTo(new Date()));
 
 const data = pane.addFolder({ title: "Data" });
 data
-  .addBinding(params, "colours", { options: { all: "all", graphite: "graphite" } })
+  .addBinding(params, "colours", {
+    options: Object.fromEntries(["all", ...eventColours].map((c) => [c, c])),
+  })
   .on("change", ({ value }) => {
     url.searchParams.set("colours", value);
     location.href = url.toString();
