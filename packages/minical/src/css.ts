@@ -30,6 +30,8 @@ export function createMiniCalStyleTag(instanceId: string) {
       --_accent: var(--minical-accent, #2563eb);
       --_today-bg: var(--minical-today-bg, #ff6a7d);
       --_today-text: var(--minical-today-text, #fff);
+      --_selected-bg: var(--minical-selected-bg, var(--_accent));
+      --_selected-text: var(--minical-selected-text, #fff);
     }
     ${root}.dark {
       --_text: var(--minical-text, #e5e5e5);
@@ -39,6 +41,8 @@ export function createMiniCalStyleTag(instanceId: string) {
       --_accent: var(--minical-accent, #60a5fa);
       --_today-bg: var(--minical-today-bg, #c04554);
       --_today-text: var(--minical-today-text, #fff);
+      --_selected-bg: var(--minical-selected-bg, var(--_accent));
+      --_selected-text: var(--minical-selected-text, #0f1b2d);
     }
     /* The rules below set display on things that get hidden */
     ${root} [hidden] {
@@ -170,11 +174,19 @@ export function createMiniCalStyleTag(instanceId: string) {
       height: 24px;
       color: var(--_text);
       border-radius: 6px;
-      /* Days dim and undim as a slide carries them out of or into the month */
+    }
+    /* Days dim and undim as a slide carries them out of or into the month. Only during a
+       slide: a day changing colour for any other reason (being selected) does so at once. */
+    ${root}[data-sliding] .minical-day:not([data-selected]) {
       transition: color ${SLIDE_MS}ms ease;
     }
-    ${root} .minical-day:hover {
+    ${root} .minical-day:not([data-disabled]):hover {
       background: var(--_hover);
+    }
+    /* A day a suggestion would set: a tint under a ring. Sits before today and selected so
+       their fills win and only the ring is added to them. */
+    ${root} .minical-day[data-preview] {
+      background: color-mix(in srgb, var(--_accent) 22%, transparent);
     }
     /* Spill-over days from adjacent months: dimmed but still pickable.
        Sits before the today rule so today keeps its colour. */
@@ -185,9 +197,19 @@ export function createMiniCalStyleTag(instanceId: string) {
       color: var(--_today-text);
       background: var(--_today-bg);
     }
+    /* The chosen day: filled, over today's fill when they are the same day */
+    ${root} .minical-day[data-selected] {
+      color: var(--_selected-text);
+      background: var(--_selected-bg);
+    }
+    /* Disabled days: dimmer than spill-over days, and dead to the pointer's hover */
+    ${root} .minical-day[data-disabled] {
+      opacity: 0.35;
+      cursor: default;
+    }
     @media (prefers-reduced-motion: reduce) {
       ${root} .minical-viewport,
-      ${root} .minical-day {
+      ${root}[data-sliding] .minical-day:not([data-selected]) {
         transition: none;
       }
     }
@@ -195,6 +217,9 @@ export function createMiniCalStyleTag(instanceId: string) {
        text (today's fill included) and the range band shows through */
     ${root} .minical-day[data-marked] {
       box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--_accent) 40%, transparent);
+    }
+    ${root} .minical-day[data-preview] {
+      box-shadow: inset 0 0 0 1px var(--_accent);
     }
   `;
   return style;

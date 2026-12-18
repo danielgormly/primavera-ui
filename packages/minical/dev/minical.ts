@@ -26,6 +26,9 @@ const params = {
   locale: "default",
   range: false,
   rangeDays: 7,
+  pickSelects: false,
+  span: false,
+  weekdaysOnly: false,
   log: "",
 };
 const say = (line: string) => {
@@ -64,7 +67,8 @@ const moveRange = (days: number) => {
 container.addEventListener(DAY_PICK_EVENT, (e) => {
   const { date } = (e as CustomEvent<DayPickDetail>).detail;
   say(`day-pick ${stamp(date)}`);
-  minical.setMarkedDay(date);
+  if (params.pickSelects) minical.setSelectedDay(date);
+  else minical.setMarkedDay(date);
   rangeStart = date;
   applyRange();
 });
@@ -120,6 +124,32 @@ marks.addButton({ title: "Mark the 15th, three months on" }).on("click", () => {
   minical.setMarkedDay(new Date(now.getFullYear(), now.getMonth() + 3, 15));
 });
 marks.addButton({ title: "Clear mark" }).on("click", () => minical.setMarkedDay(null));
+
+// A stand-in for a date picker: picking selects, days outside a span are off, and the preview
+// buttons play a suggestion list being moved over
+const picker = pane.addFolder({ title: "Date picker" });
+const day = (offset: number) => {
+  const now = new Date();
+  return new Date(now.getFullYear(), now.getMonth(), now.getDate() + offset);
+};
+const applyDisabled = () => {
+  if (!params.span && !params.weekdaysOnly) return minical.setDisabledDays(null);
+  const first = day(-3);
+  const last = day(20);
+  minical.setDisabledDays(
+    (d) =>
+      (params.span && (d < first || d > last)) ||
+      (params.weekdaysOnly && (d.getDay() === 0 || d.getDay() === 6)),
+  );
+};
+picker.addBinding(params, "pickSelects", { label: "pick selects" }).on("change", ({ value }) => {
+  if (!value) minical.setSelectedDay(null);
+});
+picker.addBinding(params, "span", { label: "span -3..+20" }).on("change", applyDisabled);
+picker.addBinding(params, "weekdaysOnly", { label: "weekdays only" }).on("change", applyDisabled);
+picker.addButton({ title: "Preview: in 5 days" }).on("click", () => minical.setPreviewDay(day(5)));
+picker.addButton({ title: "Preview: in 45 days" }).on("click", () => minical.setPreviewDay(day(45)));
+picker.addButton({ title: "Clear preview" }).on("click", () => minical.setPreviewDay(null));
 
 const events = pane.addFolder({ title: "Events" });
 events.addBinding(params, "log", { readonly: true, multiline: true, rows: 5, label: undefined });

@@ -1,6 +1,6 @@
 {
   "name": "@primavera-ui/minical",
-  "version": "0.0.2",
+  "version": "0.0.3",
   "description": "DOM-backed vanilla JS mini calendar",
   "license": "MIT",
   "author": "Daniel Gormly",

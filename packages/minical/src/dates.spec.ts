@@ -1,5 +1,13 @@
 import { describe, expect, test } from "bun:test";
-import { dayStamp, daysIntoWeek, monthWeeks, parseDayStamp, shiftDate, weeksBetween } from "./dates";
+import {
+  dayStamp,
+  daysIntoWeek,
+  monthWeeks,
+  nearestEnabledDay,
+  parseDayStamp,
+  shiftDate,
+  weeksBetween,
+} from "./dates";
 
 describe("dayStamp", () => {
   test("pads month and day", () => {
@@ -70,5 +78,40 @@ describe("weeksBetween", () => {
   });
   test("holds across a year of clock changes", () => {
     expect(weeksBetween(new Date(2026, 0, 5), new Date(2027, 0, 4))).toBe(52);
+  });
+});
+
+describe("nearestEnabledDay", () => {
+  const d = (day: number, month = 11) => new Date(2026, month, day);
+  const land = (from: Date, to: Date, off: (date: Date) => boolean, onward = true) => {
+    const day = nearestEnabledDay(from, to, off, onward);
+    return day && dayStamp(day);
+  };
+  // Enabled from the 10th to the 20th of Dec 2026
+  const outsideSpan = (date: Date) => date < d(10) || date > d(20);
+  const weekend = (date: Date) => date.getDay() === 0 || date.getDay() === 6;
+
+  test("an enabled target stands", () => {
+    expect(land(d(12), d(13), outsideSpan)).toBe("2026-12-13");
+  });
+  test("skips on past disabled days in the direction of travel", () => {
+    expect(land(d(18), d(19), weekend)).toBe("2026-12-21"); // Fri -> Sat, lands on Mon
+    expect(land(d(21), d(20), weekend)).toBe("2026-12-18"); // Mon -> Sun, lands on Fri
+  });
+  test("stops at the edge of a span", () => {
+    expect(land(d(20), d(21), outsideSpan)).toBeNull();
+    expect(land(d(10), d(3), outsideSpan)).toBeNull();
+  });
+  test("a jump past the edge lands on the edge", () => {
+    expect(land(d(15), d(15, 12), outsideSpan)).toBe("2026-12-20");
+    expect(land(d(15), d(15, 10), outsideSpan)).toBe("2026-12-10");
+  });
+  test("moves into a span from outside it", () => {
+    expect(land(d(2), d(3), outsideSpan)).toBe("2026-12-10");
+  });
+  test("without onward, only falls back toward where it came from", () => {
+    expect(land(d(17), d(14), weekend, false)).toBe("2026-12-14"); // Home: Thu -> Mon
+    expect(land(d(17), d(20), weekend, false)).toBe("2026-12-18"); // End: Thu -> Sun, lands on Fri
+    expect(land(d(18), d(20), weekend, false)).toBeNull(); // End from Fri
   });
 });

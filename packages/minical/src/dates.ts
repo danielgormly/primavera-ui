@@ -58,6 +58,31 @@ export function monthWeeks(month: Date, weekStart: number, fixedWeeks: boolean):
   return weeks;
 }
 
+// Where a move from `from` to `target` should land when days can be disabled: `target` if it
+// is enabled; else, with `onward`, the first enabled day past it in the direction of travel
+// (within a year); else the enabled day nearest `target` on the way back to `from`. Null when
+// there is none, i.e. don't move.
+export function nearestEnabledDay(
+  from: Date,
+  target: Date,
+  isDisabled: (date: Date) => boolean,
+  onward = true,
+): Date | null {
+  if (!isDisabled(target)) return target;
+  const dir = target < from ? -1 : 1;
+  if (onward) {
+    for (let i = 1; i <= 366; i++) {
+      const day = shiftDate(target, { day: dir * i });
+      if (!isDisabled(day)) return day;
+    }
+  }
+  for (let day = shiftDate(target, { day: -dir }); dir * (day.valueOf() - from.valueOf()) > 0; ) {
+    if (!isDisabled(day)) return day;
+    day = shiftDate(day, { day: -dir });
+  }
+  return null;
+}
+
 // Whole weeks from `a` to `b` (negative when `b` is earlier). Rounded, as a span of local
 // midnights across a daylight saving change is an hour off a multiple of 24.
 export const weeksBetween = (a: Date, b: Date) =>

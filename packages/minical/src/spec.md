@@ -1,8 +1,8 @@
 # Mini Calendar Spec
 
 A month at a glance, for orientation (what day it is, where a date falls in the week) and for
-jumping to a day. Sized for a sidebar. It holds no selection: a host is told which day was
-picked and decides what that means.
+jumping to a day. Sized for a sidebar. It keeps no selection of its own: a host is told which
+day was picked and decides what that means, e.g. by setting it as the selected day.
 
 Days are local calendar days. Every `Date` in the API is read by its local year, month and
 day; the time of day is ignored. Every `Date` handed out is a local midnight.
@@ -59,6 +59,13 @@ it back out.
 - **Today's week** is banded across the whole row, unless a range is set.
 - **Marked day** (`setMarkedDay`): a ring, for a day that is related but not selected, e.g.
   the date of the item a host is showing. Today's fill and the range band show through it.
+- **Selected day** (`setSelectedDay`): filled with the accent, for the chosen day, e.g. the
+  current value of a date picker. It takes the place of today's fill when they are the same day.
+- **Preview day** (`setPreviewDay`): a tint and a full-strength ring, for a day shown in
+  passing, e.g. the date a typed suggestion under the cursor would set. On today or the
+  selected day only the ring is added. It takes the place of the marked ring on the same day.
+- **Disabled days** (`setDisabledDays`): dimmed further than spill-over days, with no hover.
+  Any mark still shows on them, dimmed.
 - **Range** (`setRange`): days shaded as one band, rounded at its ends and where a week row
   breaks it, e.g. the days a week calendar has on screen. While set, today's week isn't
   banded: the two would read as one.
@@ -67,6 +74,13 @@ it back out.
 
 - Marking a day that isn't in the month shown pages to its month. Clearing the mark leaves
   the month where it is.
+- Selecting a day does the same, and makes it the focused day. Clearing the selection leaves
+  the month where it is.
+- Previewing a day that isn't in the month shown pages to its month. Clearing the preview
+  pages back to the month (and focused day) from before previews took the calendar away,
+  unless the month has changed since by any other means (paging, a key, a pick, `setMonth`,
+  a mark, a selection, a range), in which case it stays put. A preview never moves the
+  focused day for good.
 - Setting a range whose first day changed, to a day outside the month shown, pages to that
   day's month. A range with the same first day doesn't page, so a month paged to by hand
   holds until the range moves.
@@ -90,11 +104,28 @@ it back out.
 
 Moving the focused day out of the month shown pages to its month.
 
+### Disabled days
+
+- Clicking a disabled day does nothing: no `minical-day-pick`, no paging, no focus move.
+  Nor do `Enter` / `Space` on one.
+- The keys skip them. A move that would land on a disabled day carries on in the same
+  direction to the first enabled day (looking up to a year ahead); if there is none, it
+  falls back to the enabled day nearest the target on the way there (so `PageDown` past the
+  end of an allowed span lands on the span's last day); if there is none of those either,
+  the focused day stays. `Home` / `End` never leave the week: they only fall back.
+- The paging buttons are not restricted: any month can be looked at.
+- The focused day is kept off disabled days where it can be: when paging carries it onto
+  one, or `setDisabledDays` disables it, it moves to the nearest enabled day of the month
+  shown. A month with no enabled day leaves it where it is, so the grid stays tabbable; the
+  keys then move it to the nearest enabled day in the direction pressed.
+
 ## Accessibility
 
 - The grid is a `grid` of `row`s (plain elements, not a table) labelled by the month label,
   which is a polite live region.
-- Days are buttons with role `gridcell`; today carries `aria-current="date"`.
+- Days are buttons with role `gridcell`; today carries `aria-current="date"`, the selected
+  day `aria-selected="true"`, disabled days `aria-disabled="true"` (not `disabled`, so the
+  focused day can always take focus).
 - Weekday headings are `columnheader`s named by the full weekday name.
 - The header buttons have accessible names from the labels (see Language). The collapse
   button carries `aria-expanded` and `aria-controls` the grid.
@@ -111,6 +142,13 @@ Moving the focused day out of the month shown pages to its month.
 - `mount(container: HTMLElement)`: appends the root `div.primavera-minical` to the container.
 - `setMonth(date: Date)`: shows the month `date` falls in.
 - `setMarkedDay(date: Date | null)`
+- `setSelectedDay(date: Date | null)`
+- `setPreviewDay(date: Date | null)`
+- `setDisabledDays(isDisabled: ((date: Date) => boolean) | null)`: days it returns `true`
+  for are disabled; `null` enables all. It is called with local midnights for every day
+  drawn on every draw, and by the keys: keep it cheap. Call `setDisabledDays` again when
+  what it decides by has changed. An allowed span is
+  `(d) => d < first || d > last` with `first` and `last` local midnights.
 - `setCollapsed(collapsed: boolean)`: see Collapsed. `collapsed: boolean` reads it.
 - `setRange(range: { start: Date; end: Date } | null)`: `end` is exclusive, the day after the
   last. The same shape as `@primavera-ui/cal`'s visible range, so a `cal-range-change`
@@ -127,7 +165,7 @@ All setters work before or after mount.
 
 Dispatched on the root and bubbling, so listen on the mount container.
 
-- `minical-day-pick`, detail `{ date: Date }`: a day was clicked or activated by key.
+- `minical-day-pick`, detail `{ date: Date }`: an enabled day was clicked or activated by key.
 - `minical-collapse-change`, detail `{ collapsed: boolean }`: the grid collapsed or opened
   out, by its button or `setCollapsed`.
 - `minical-month-change`, detail `{ month: Date }` (the month's first day): the month shown
@@ -162,10 +200,12 @@ theme's defaults:
 | `--minical-faint` | weekday headings and spill-over days |
 | `--minical-hover` | hover fill and today's week band |
 | `--minical-accent` | range band, marked ring and focus ring |
+| `--minical-accent` | (also) the selected fill and the preview tint and ring |
 | `--minical-today-bg` / `--minical-today-text` | today |
+| `--minical-selected-bg` / `--minical-selected-text` | the selected day (the accent; white on light, near-black on dark) |
 
 State is exposed as data attributes for further styling: `data-today`, `data-marked`,
-`data-outside` and `data-date` (`YYYY-MM-DD`) on `.minical-day`; `data-in-range`,
+`data-selected`, `data-preview`, `data-disabled`, `data-outside` and `data-date` (`YYYY-MM-DD`) on `.minical-day`; `data-in-range`,
 `data-range-start`, `data-range-end` on `.minical-cell`; `data-current-week` on `.minical-row`;
 `data-collapsed` on the root. The collapse button is `.minical-collapse`.
 
@@ -173,5 +213,4 @@ A week row is 26px tall. The slide depends on it: restyle within it rather than 
 
 ## Not yet
 
-- A selected day, disabled days and a preview mark (what a date picker needs on top of this).
 - Scrolling the weeks by wheel, trackpad or touch.

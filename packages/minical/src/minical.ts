@@ -5,6 +5,7 @@ import {
   daysInMonth,
   daysIntoWeek,
   monthWeeks,
+  nearestEnabledDay,
   parseDayStamp,
   sameMonth,
   shiftDate,
@@ -117,6 +118,9 @@ export class PrimaveraMiniCal {
   collapsed: boolean; // only the header showing, with today's date, see setCollapsed()
   focusedDay: Date; // the grid's one tabbable day, which the arrow keys move
   markedDay: string | null = null; // day stamp
+  selectedDay: string | null = null; // day stamp
+  previewDay: string | null = null; // day stamp
+  isDisabled: ((date: Date) => boolean) | null = null; // see setDisabledDays()
   range: { from: string; to: string } | null = null; // day stamps, inclusive
   destroyed = false;
   private styleTag?: HTMLStyleElement;
@@ -138,6 +142,8 @@ export class PrimaveraMiniCal {
   private slide: Animation | null = null;
   private today = ""; // day stamp at the last render
   private midnightTimeout?: ReturnType<typeof setTimeout>;
+  // Where the calendar was before a preview paged it away, to go back to when the preview clears
+  private previewReturn: { month: Date; focusedDay: Date } | null = null;
 
   constructor(options: MiniCalOptions = {}) {
     this.id = `primavera-minical-${globalIndex}`;
@@ -266,6 +272,47 @@ export class PrimaveraMiniCal {
     if (date) this.reveal(date);
     this.render();
   }
+  // Shows a day as the chosen one (filled), paging to its month if it isn't the one shown and
+  // making it the tabbable day. Null clears it and leaves the month where it is. Picking a day
+  // doesn't select it: the host decides, and calls this.
+  setSelectedDay(date: Date | null) {
+    const stamp = date ? dayStamp(date) : null;
+    if (stamp === this.selectedDay) return;
+    this.selectedDay = stamp;
+    if (date) {
+      this.focusedDay = startOfDay(date);
+      this.reveal(date);
+    }
+    this.render();
+  }
+  // Highlights a day in passing, e.g. the date a suggestion under the cursor would set, paging
+  // to its month if it isn't the one shown. Null clears it and pages back to where the
+  // calendar was before previews took it away, unless the month has been changed since.
+  setPreviewDay(date: Date | null) {
+    const stamp = date ? dayStamp(date) : null;
+    if (stamp === this.previewDay) return;
+    this.previewDay = stamp;
+    if (date) {
+      if (!sameMonth(date, this.month)) {
+        const back = this.previewReturn ?? { month: this.month, focusedDay: this.focusedDay };
+        this.showMonth(date);
+        this.previewReturn = back;
+      }
+    } else if (this.previewReturn) {
+      const back = this.previewReturn;
+      this.focusedDay = back.focusedDay;
+      this.showMonth(back.month);
+    }
+    this.render();
+  }
+  // Days `isDisabled` returns true for are dimmed, can't be picked and are skipped by the
+  // keys; null enables every day again. It is called with local midnights, often: keep it
+  // cheap. Call this again when what it decides by has changed.
+  setDisabledDays(isDisabled: ((date: Date) => boolean) | null) {
+    this.isDisabled = isDisabled;
+    this.settleFocus();
+    this.render();
+  }
   // Shades `start` up to (not including) `end` as one band; null clears it. When the band's
   // first day changes to one outside the month shown, pages to its month, so a month paged
   // to by hand holds until then. While a range is set, today's week isn't banded.
@@ -338,6 +385,8 @@ export class PrimaveraMiniCal {
       );
       this.focusedDay = new Date(month.getFullYear(), month.getMonth(), day);
     }
+    this.previewReturn = null;
+    this.settleFocus();
     this.layout(true);
     this.render();
     if (changed) {
@@ -356,7 +405,26 @@ export class PrimaveraMiniCal {
   }
   // Brings the month of a day the host pointed at into view, if it isn't
   private reveal(date: Date) {
+    this.previewReturn = null; // the host has pointed somewhere for good
     if (!sameMonth(date, this.month)) this.showMonth(date);
+  }
+  private dayDisabled(date: Date) {
+    return !!this.isDisabled?.(new Date(date));
+  }
+  // The tabbable day shouldn't be a disabled one: moves it to the nearest enabled day of the
+  // month, if the month has any
+  private settleFocus() {
+    if (!this.dayDisabled(this.focusedDay)) return;
+    const year = this.month.getFullYear();
+    const month = this.month.getMonth();
+    const from = this.focusedDay.getDate();
+    let best: Date | undefined;
+    for (let d = 1; d <= daysInMonth(year, month); d++) {
+      const day = new Date(year, month, d);
+      if (this.dayDisabled(day)) continue;
+      if (!best || Math.abs(d - from) < Math.abs(best.getDate() - from)) best = day;
+    }
+    if (best) this.focusedDay = best;
   }
   private focusCell() {
     // The viewport would otherwise scroll a day that is still sliding in into view
@@ -389,11 +457,13 @@ export class PrimaveraMiniCal {
     viewport.style.height = `${target.length * ROW_PX}px`;
     const settle = () => {
       this.slide = null;
+      this.root?.removeAttribute("data-sliding");
       this.setRows(target);
       this.contiguous = true;
       strip.style.transform = "";
     };
     if (!plan) return settle();
+    this.root?.setAttribute("data-sliding", ""); // lets the days fade as they dim, see css.ts
     this.setRows(plan.weeks);
     this.contiguous = plan.contiguous;
     strip.style.transform = `translateY(${-plan.to}px)`;
@@ -513,7 +583,7 @@ export class PrimaveraMiniCal {
   }
   private onGridClick = (e: MouseEvent) => {
     const day = this.dayOf(e.target);
-    if (!day) return;
+    if (!day || this.dayDisabled(day)) return;
     this.moveFocus(day);
     this.root?.dispatchEvent(
       new CustomEvent(DAY_PICK_EVENT, { detail: { date: new Date(day) }, bubbles: true }),
@@ -523,6 +593,7 @@ export class PrimaveraMiniCal {
     const day = this.dayOf(e.target);
     if (!day || e.altKey || e.ctrlKey || e.metaKey) return;
     let by: DateShift;
+    let withinWeek = false;
     switch (e.key) {
       case "ArrowLeft":
         by = { day: -1 };
@@ -538,9 +609,11 @@ export class PrimaveraMiniCal {
         break;
       case "Home":
         by = { day: -daysIntoWeek(day, this.weekStart) };
+        withinWeek = true;
         break;
       case "End":
         by = { day: 6 - daysIntoWeek(day, this.weekStart) };
+        withinWeek = true;
         break;
       case "PageUp":
         by = e.shiftKey ? { year: -1 } : { month: -1 };
@@ -552,7 +625,9 @@ export class PrimaveraMiniCal {
         return;
     }
     e.preventDefault();
-    this.moveFocus(shiftDate(day, by));
+    const to = nearestEnabledDay(day, shiftDate(day, by), (d) => this.dayDisabled(d), !withinWeek);
+    if (!to) return; // nowhere enabled to go
+    this.moveFocus(to);
     this.focusCell();
   };
   private onTodayClick = () => {
@@ -613,7 +688,7 @@ export class PrimaveraMiniCal {
     const today = dayStamp(now);
     this.today = today;
     const focused = dayStamp(this.focusedDay);
-    const { range, markedDay } = this;
+    const { range, markedDay, selectedDay, previewDay } = this;
     // Collapsed, the label is all there is: today's date in place of the month
     this.label!.textContent = this.collapsed
       ? getDateLabel(now, this.monthFormat, this.locale)
@@ -639,7 +714,16 @@ export class PrimaveraMiniCal {
         button.tabIndex = stamp === focused ? 0 : -1;
         button.toggleAttribute("data-today", stamp === today);
         button.toggleAttribute("data-marked", stamp === markedDay);
+        button.toggleAttribute("data-selected", stamp === selectedDay);
+        button.toggleAttribute("data-preview", stamp === previewDay);
         button.toggleAttribute("data-outside", !sameMonth(date, this.month));
+        // aria-disabled rather than disabled: the tabbable day must stay focusable
+        const disabled = this.dayDisabled(date);
+        button.toggleAttribute("data-disabled", disabled);
+        if (disabled) button.setAttribute("aria-disabled", "true");
+        else button.removeAttribute("aria-disabled");
+        if (stamp === selectedDay) button.setAttribute("aria-selected", "true");
+        else button.removeAttribute("aria-selected");
         if (stamp === today) button.setAttribute("aria-current", "date");
         else button.removeAttribute("aria-current");
       }
