@@ -431,6 +431,7 @@ export function createCalStyleTag(instanceId: string) {
       min-width: 0;
       overflow: hidden;
       text-overflow: ellipsis;
+      font-weight: 500; /* matches .event-title */
     }
     #${instanceId} .all-day-event .event-time {
       flex: 0 1000 auto;
