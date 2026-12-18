@@ -34,6 +34,10 @@ export {
   type RangeChangeDetail,
 } from "./events/range";
 export {
+  ALL_DAY_TOGGLE_EVENT,
+  type AllDayToggleDetail,
+} from "./events/all-day";
+export {
   EVENT_CONTEXT_MENU_EVENT,
   CONTEXT_MENU_EVENT,
   type EventContextMenuDetail,

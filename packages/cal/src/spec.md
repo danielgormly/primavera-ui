@@ -44,6 +44,12 @@ event is capped just under 24 hours so it can't jump into the row mid-resize.
   event keeps its wall-clock times. The edge stops at the shortest length that keeps the event
   in the row: one day for all-day events, 24 hours for timed ones. It never inverts.
   Releasing dispatches a change intent, like a timed resize; Escape cancels.
+- The row starts collapsed: one lane, with a count on each day that has more. Its heading
+  button, or a click on a count, expands it to show every lane. `cal.allDayEvents.expanded`
+  holds the current state, and `expand()` / `collapse()` set it.
+- `cal-all-day-toggle` fires on the container (bubbling) with `{ expanded }` as `detail`
+  each time the row expands or collapses, however it was triggered. It doesn't fire on
+  mount, or when the state is already the one asked for.
 
 ### Adapting floating sources
 

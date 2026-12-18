@@ -2,6 +2,7 @@ import { Pane } from "tweakpane";
 import * as EssentialsPlugin from "@tweakpane/plugin-essentials";
 import {
   RANGE_CHANGE_EVENT,
+  ALL_DAY_TOGGLE_EVENT,
   PrimaveraCal,
   EventDB,
   EVENT_CHANGE_INTENT,
@@ -14,6 +15,7 @@ import {
 } from "../src";
 import type {
   VisibleRange,
+  AllDayToggleDetail,
   CalendarEventConstructorProps,
   DraftChangeDetail,
   EventCreateIntentDetail,
@@ -129,6 +131,10 @@ cal.mount(document.getElementById("cal")! as HTMLDivElement);
 cal.container!.addEventListener(RANGE_CHANGE_EVENT, (e) => {
   const { start, end, days } = (e as CustomEvent<VisibleRange>).detail;
   console.log("range", start.toDateString(), "→", end.toDateString(), `(${days}d)`);
+});
+
+cal.container!.addEventListener(ALL_DAY_TOGGLE_EVENT, (e) => {
+  console.log("all-day", (e as CustomEvent<AllDayToggleDetail>).detail.expanded ? "expanded" : "collapsed");
 });
 
 // Stands in for the app's store: intents are applied and flow back into the db

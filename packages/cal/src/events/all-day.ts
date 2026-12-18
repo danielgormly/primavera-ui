@@ -6,6 +6,13 @@ import { isTask, TaskCheck, taskClasses } from "./task";
 
 const defaultExpandedState = false;
 
+// Fired on the container when the all-day row expands or collapses, see spec.md "The all-day row"
+export const ALL_DAY_TOGGLE_EVENT = "cal-all-day-toggle";
+
+export interface AllDayToggleDetail {
+  expanded: boolean;
+}
+
 export class AllDayEvents {
   cal: PrimaveraCal;
   container: HTMLDivElement;
@@ -140,14 +147,26 @@ export class AllDayEvents {
     this.label?.setAttribute("aria-expanded", String(this.expanded));
   }
   expand() {
+    if (this.expanded) return;
     this.expanded = true;
     this.syncLabel();
     this.cal.act();
+    this.emit();
   }
   collapse() {
+    if (!this.expanded) return;
     this.expanded = false;
     this.syncLabel();
     this.updateRowCount(1);
     this.cal.act();
+    this.emit();
+  }
+  private emit() {
+    this.cal.container?.dispatchEvent(
+      new CustomEvent<AllDayToggleDetail>(ALL_DAY_TOGGLE_EVENT, {
+        detail: { expanded: this.expanded },
+        bubbles: true,
+      }),
+    );
   }
 }
