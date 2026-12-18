@@ -180,7 +180,9 @@ export function createMiniCalStyleTag(instanceId: string) {
     ${root}[data-sliding] .minical-day:not([data-selected]) {
       transition: color ${SLIDE_MS}ms ease;
     }
-    ${root} .minical-day:not([data-disabled]):hover {
+    /* :where keeps this no more specific than the today, selected and preview fills below,
+       which then win over it by coming later */
+    ${root} .minical-day:where(:not([data-disabled])):hover {
       background: var(--_hover);
     }
     /* A day a suggestion would set: a tint under a ring. Sits before today and selected so
