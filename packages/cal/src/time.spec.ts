@@ -10,22 +10,30 @@ import {
   minutesOfDay,
   validateUTCMidnight,
 } from "./time";
-import { getDayLabel } from "./locale";
+import { getDayLabel, getDayTitle } from "./locale";
 
 describe("getDayLabel", () => {
   const day = new Date(Date.UTC(2026, 11, 7)); // a Monday
   test("default keeps the two-letter English heading", () => {
-    expect(getDayLabel(day)).toBe("Mo 07 Dec");
+    expect(getDayLabel(day)).toBe("Mo 07");
   });
   test("English locales shorten the weekday in their own order", () => {
-    expect(getDayLabel(day, "en-US")).toBe("Mo, Dec 07");
+    expect(getDayLabel(day, "en-US")).toBe("Mo 07");
   });
   test("other locales use Intl's wording as is", () => {
-    expect(getDayLabel(day, "ja")).toBe("12月07日(月)");
+    expect(getDayLabel(day, "ja")).toBe("07日(月)");
     expect(getDayLabel(day, "fr")).toContain("lun.");
   });
   test("reads the day key in UTC", () => {
-    expect(getDayLabel(new Date(Date.UTC(2026, 0, 1)))).toBe("Th 01 Jan");
+    expect(getDayLabel(new Date(Date.UTC(2026, 0, 1)))).toBe("Th 01");
+  });
+});
+
+describe("getDayTitle", () => {
+  const day = new Date(Date.UTC(2026, 11, 7)); // a Monday
+  test("gives the full date, month included", () => {
+    expect(getDayTitle(day)).toMatch(/^Monday,? 7 December 2026$/); // comma varies by ICU version
+    expect(getDayTitle(day, "fr")).toBe("lundi 7 décembre 2026");
   });
 });
 

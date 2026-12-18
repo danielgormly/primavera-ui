@@ -1,4 +1,4 @@
-import { getDayLabel } from "../locale";
+import { getDayLabel, getDayTitle } from "../locale";
 import { PrimaveraCal } from "../cal";
 import { CalendarEvent } from "../model";
 import {
@@ -17,7 +17,7 @@ import { EventDrag } from "./drag";
 import { EventResize } from "./resize";
 import expandIcon from "../icons/expand.svg?raw";
 import collapseIcon from "../icons/collapse.svg?raw";
-import { EVENT_LINE_PX, EVENT_PAD_Y_PX } from "../css";
+import { EVENT_COMPACT_BELOW_PX, EVENT_LINE_PX, EVENT_PAD_Y_PX } from "../css";
 import { isTask, TaskCheck, taskClasses } from "./task";
 
 // Whole text lines that fit in a timed event of the given height (at least 1)
@@ -25,6 +25,9 @@ function eventLines(height: number) {
   const inner = height - 2 - 2 * EVENT_PAD_Y_PX; // 1px border each side
   return Math.max(1, Math.floor(inner / EVENT_LINE_PX));
 }
+
+// An event too short for one padded line (under 25 min) is compact: it keeps its true height
+// by dropping the vertical padding and fitting its one line to it, at the usual text size
 
 function EventEl(
   layout: EventLayout,
@@ -49,6 +52,11 @@ function EventEl(
   div.style.setProperty("--segment", layout.segment.toString()); // z-index, see css.ts
   if (!layout.startsToday) {
     div.style.borderRadius = "0 0 2px 2px";
+  }
+  if (layout.height < EVENT_COMPACT_BELOW_PX) {
+    const line = Math.max(layout.height - 2, 1); // inside the 1px borders
+    div.classList.add("compact");
+    div.style.setProperty("--compact-line", `${line}px`); // see css.ts
   }
   if (layout.startsToday) {
     const title = document.createElement("div");
@@ -139,9 +147,8 @@ export function EventsContainer() {
 }
 
 export function setDateLabel(el: HTMLElement, date: Date, locale?: string) {
-  const text = getDayLabel(date, locale);
-  el.innerText = text;
-  el.title = text;
+  el.innerText = getDayLabel(date, locale);
+  el.title = getDayTitle(date, locale);
 }
 
 export function CalHeaderCol(cal: PrimaveraCal, date: number, xPos: number) {

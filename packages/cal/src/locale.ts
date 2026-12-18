@@ -15,20 +15,19 @@ export const defaultLabels: CalLabels = {
   eventCount: (count) => `${count} event${count > 1 ? "s" : ""}`,
 };
 
-// Day headers looked like this ("Mo 07 Dec") before locales, and still do until one is set
+// Day headers looked like this ("Mo 07") before locales, and still do until one is set
 const DEFAULT_DATE_LOCALE = "en-GB";
 
 const dayFormats = new Map<string, { format: Intl.DateTimeFormat; english: boolean }>();
 
 // Day column heading for a UTC-midnight day key, in the locale's own order and wording
-// e.g. "Mo 07 Dec" (en-GB), "Mo, Dec 07" (en-US), "lun. 07 déc." (fr), "12月07日(月)" (ja)
+// e.g. "Mo 07" (en), "lun. 07" (fr), "07日(月)" (ja). No month: the columns are narrow
 export function getDayLabel(date: Date, locale = DEFAULT_DATE_LOCALE) {
   let entry = dayFormats.get(locale);
   if (!entry) {
     const format = new Intl.DateTimeFormat(locale, {
       weekday: "short",
       day: "2-digit",
-      month: "short",
       timeZone: "UTC",
     });
     entry = { format, english: new Intl.Locale(format.resolvedOptions().locale).language === "en" };
@@ -41,4 +40,17 @@ export function getDayLabel(date: Date, locale = DEFAULT_DATE_LOCALE) {
     .formatToParts(date)
     .map((part) => (part.type === "weekday" ? part.value.slice(0, 2) : part.value))
     .join("");
+}
+
+const dayTitleFormats = new Map<string, Intl.DateTimeFormat>();
+
+// Hover text of a day column heading: the full date, as the heading itself drops the month
+// e.g. "Monday, 7 December 2026" (en-GB), "lundi 7 décembre 2026" (fr)
+export function getDayTitle(date: Date, locale = DEFAULT_DATE_LOCALE) {
+  let format = dayTitleFormats.get(locale);
+  if (!format) {
+    format = new Intl.DateTimeFormat(locale, { dateStyle: "full", timeZone: "UTC" });
+    dayTitleFormats.set(locale, format);
+  }
+  return format.format(date);
 }

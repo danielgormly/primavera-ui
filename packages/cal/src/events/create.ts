@@ -1,5 +1,6 @@
 import { PrimaveraCal } from "../cal";
 import { addDays, atLocalMinutes, getTimeRange, oneDayMs } from "../time";
+import { EVENT_COMPACT_BELOW_PX } from "../css";
 import { EdgeScroll } from "./autoscroll";
 import { gridPoint, SNAP_MIN, SNAP_MS, timedTargets } from "./drag";
 import {
@@ -10,6 +11,7 @@ import {
 
 export const DRAFT_CHANGE_EVENT = "cal-draft-change";
 
+const TAP_MIN = 30; // length of a timed draft made by a tap; a drag still stretches by slots
 const CREATE_THRESHOLD_PX = 4; // movement before a press on empty grid becomes a drag
 // Longest a timed draft can be: at a day or more it would belong in the all-day row
 const MAX_DURATION_MS = oneDayMs - SNAP_MS;
@@ -112,7 +114,7 @@ export class EventCreate {
   private onUp = () => {
     const pending = this.pending;
     if (pending) {
-      // A tap: dismiss whatever was open, or draft a single slot
+      // A tap: dismiss whatever was open, or draft the default length (all-day: the day)
       this.stopListening();
       if (pending.dismissOnly) {
         this.discard();
@@ -120,7 +122,7 @@ export class EventCreate {
       }
       this.client = { x: pending.x, y: pending.y };
       this.area = pending.area;
-      this.anchor = this.slotAt(this.client.x, this.client.y);
+      this.anchor = this.slotAt(this.client.x, this.client.y, TAP_MIN);
       this.show(new Date(this.anchor.start), new Date(this.anchor.end));
       return;
     }
@@ -158,7 +160,8 @@ export class EventCreate {
     this.edgeScroll.start(pending.x, pending.y, pending.area === "grid");
   }
   // The slot (time grid) or day (all-day row) under a client point, as ms
-  private slotAt(clientX: number, clientY: number) {
+  // A timed slot starts on the snap grid and runs `length` minutes, pulled back to end by midnight
+  private slotAt(clientX: number, clientY: number, length = SNAP_MIN) {
     const { hourPx } = this.cal.transform;
     const point = gridPoint(this.cal, clientX, clientY);
     const day = dayAt(this.cal, point.x);
@@ -167,10 +170,11 @@ export class EventCreate {
     }
     // Wall-clock minutes, floored to the slot the pointer is in and kept within the day
     const y = Math.min(Math.max(point.y, 0), 24 * hourPx - 1);
-    const minutes = Math.floor((y / hourPx) * 60 / SNAP_MIN) * SNAP_MIN;
+    const slot = Math.floor((y / hourPx) * 60 / SNAP_MIN) * SNAP_MIN;
+    const minutes = Math.min(slot, 24 * 60 - length);
     return {
       start: atLocalMinutes(day, 0, minutes).valueOf(),
-      end: atLocalMinutes(day, 0, minutes + SNAP_MIN).valueOf(),
+      end: atLocalMinutes(day, 0, minutes + length).valueOf(),
     };
   }
   // The draft spans the pressed slot and the slot under the pointer, whichever way it's dragged
@@ -234,7 +238,11 @@ export class EventCreate {
       cal.eventsContainer?.appendChild(this.gridLayer);
     }
     const targets = timedTargets(cal, draft.start, draft.end);
-    for (const target of targets) target.classList.add("draft-target");
+    for (const target of targets) {
+      target.classList.add("draft-target");
+      // Too short for the padded time label, see css.ts
+      if (parseFloat(target.style.height) < EVENT_COMPACT_BELOW_PX) target.classList.add("compact");
+    }
     const label = document.createElement("div");
     label.className = "draft-time";
     label.innerText = getTimeRange(draft.start.valueOf(), draft.end.valueOf(), cal.hour12);

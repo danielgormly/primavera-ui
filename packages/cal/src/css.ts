@@ -1,8 +1,11 @@
 import { EventSchemes } from "./colours";
 
 // Timed event text metrics, shared with EventEl so it can work out how many whole lines fit
+export const EVENT_FONT_PX = 11;
 export const EVENT_LINE_PX = 14;
 export const EVENT_PAD_Y_PX = 2; // top & bottom, inside the 1px border
+// A timed event shorter than one padded line (under 25 min) is compact, see EventEl
+export const EVENT_COMPACT_BELOW_PX = EVENT_LINE_PX + 2 * EVENT_PAD_Y_PX + 2;
 // Hour row height: a 1-hour event fits exactly 3 lines inside its padding and 1px borders
 export const HOUR_PX = 3 * EVENT_LINE_PX + 2 * EVENT_PAD_Y_PX + 2;
 
@@ -17,7 +20,7 @@ export function createCalStyleTag(instanceId: string) {
       width: 100%;
       height: 100%;
       box-sizing: border-box;
-      font-size: 11px;
+      font-size: ${EVENT_FONT_PX}px;
       /* Nothing in the calendar is selectable text; drags and clicks shouldn't highlight it */
       user-select: none;
       -webkit-user-select: none;
@@ -272,6 +275,28 @@ export function createCalStyleTag(instanceId: string) {
       height: calc(var(--lines) * ${EVENT_LINE_PX}px);
       overflow: hidden;
     }
+    /* Shorter than one padded line (--compact-line, set by EventEl): no vertical padding, and
+       the one line fills the event. The text stays the same size. */
+    #${instanceId} .event.compact {
+      padding-top: 0;
+      padding-bottom: 0;
+      line-height: var(--compact-line);
+    }
+    #${instanceId} .event.compact .event-text {
+      height: var(--compact-line);
+    }
+    #${instanceId} .event.compact .event-check {
+      width: 8px;
+      height: 8px;
+    }
+    #${instanceId} .event.compact .event-check[aria-checked="true"]::after {
+      left: 1.5px;
+      height: 4px;
+    }
+    /* Leaves the middle of a short event free to grab and move */
+    #${instanceId} .event.compact .resize-handle {
+      height: 3px;
+    }
     /* 2+ lines: title wraps over all but the last line, leaving room for the time */
     #${instanceId} .event-text:not(.single) .event-title {
       display: -webkit-box;
@@ -455,6 +480,11 @@ export function createCalStyleTag(instanceId: string) {
       z-index: 5;
       transition: 0.2s top;
     }
+    /* Fainter everywhere but today's column, whose bar below stays solid */
+    #${instanceId} .day:not(.today) .day-events::before,
+    #${instanceId} .day:not(.today)::after {
+      opacity: 0.8;
+    }
     /* Today's line: a 2px bar over the 1px line, with a short vertical tick centred on each of
        the column's dividers. The ticks are drawn by the day itself; today sits above its sibling
        days so their outer halves aren't painted over by the neighbouring columns. */
@@ -622,9 +652,20 @@ export function createCalStyleTag(instanceId: string) {
     }
     #${instanceId} .draft-time {
       padding: 2px 4px;
-      font-size: 11px;
+      font-size: ${EVENT_FONT_PX}px;
       color: #3b82f6;
       white-space: nowrap;
+    }
+    /* A draft too short for the padded label (see create.ts): a thinner outline and no
+       padding, with the time centred in what's left */
+    #${instanceId} .draft-target.compact {
+      display: flex;
+      align-items: center;
+      border-width: 1px;
+    }
+    #${instanceId} .draft-target.compact .draft-time {
+      padding: 0 4px;
+      line-height: 1;
     }
   `;
   document.head.appendChild(style);

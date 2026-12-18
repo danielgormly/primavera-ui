@@ -24,6 +24,9 @@ The calendar renders in the browser's time zone. It has no time zone setting of 
 - The time grid is laid out in **wall-clock hours**: a y position is the local time of day,
   and the bottom of a column is the next local midnight. On 23h and 25h DST days, heights
   follow the hour labels rather than elapsed time.
+- A timed event is as tall as its duration, down to 15 minutes: anything shorter is drawn
+  as 15 minutes. An event too short for a padded line of text (under 25 minutes) drops its
+  vertical padding and fits its one line to its height, at the usual text size.
 - Moving an event by whole days keeps its wall-clock time across DST (`setDate`).
 - Dragging or resizing vertically converts the travel to wall-clock minutes and snaps to
   15 minutes on the local clock, so the result lands under the pointer on DST days. A
@@ -90,16 +93,17 @@ under 12 hours drops a meridiem the start shares with the end (`9–10:30am`, bu
 
 The calendar is English until `cal.setLocale(locale, labels?)` is called, before or after mount.
 
-- `locale` is a BCP 47 tag (`"fr"`, `"pt-BR"`). `Intl` words the day headings from it, in
-  the locale's own order (`lun. 07 déc.`, `12月07日(月)`), and the time zone name. A
+- `locale` is a BCP 47 tag (`"fr"`, `"pt-BR"`). `Intl` words the day headings (weekday and day, no month) from it, in
+  the locale's own order (`lun. 07`, `07日(月)`), and the time zone name. A
   malformed tag throws a `RangeError` and changes nothing.
 - `labels` are the calendar's own words, which `Intl` can't supply: `allDay` (the all-day
   row's heading), `allDayEvents` (accessible name of its expand/collapse button), `task`
   (accessible name of an untitled task's checkbox) and `eventCount(count)` (a day's count in
   the collapsed all-day row, a function so the consumer handles plurals). Any left out are
   English, whatever was set before.
-- `cal.setLocale()` restores the default: `Mo 07 Dec` headings and the time zone named in
+- `cal.setLocale()` restores the default: `Mo 07` headings and the time zone named in
   the browser's locale.
+- Hovering a day heading shows the full date in the same locale (`Monday, 7 December 2026`).
 - English locales shorten the weekday to two letters (`Mo`), as `Intl` has no such form.
 - The time format is separate (`cal.setTimeFormat()`), and 12hr times keep `am` / `pm`.
 - Weekends stay Saturday and Sunday. Event titles are the consumer's.
@@ -108,8 +112,9 @@ The calendar is English until `cal.setLocale(locale, labels?)` is called, before
 
 Events are drafted from empty space, then committed or discarded by the consumer.
 
-- **Tap** on the time grid drafts the 15-minute slot under the pointer (wall clock). Tap on
-  the all-day row drafts that whole day.
+- **Tap** on the time grid drafts 30 minutes from the start of the 15-minute slot under the
+  pointer (wall clock), pulled back to end by midnight. Tap on the all-day row drafts that
+  whole day.
 - **Drag** stretches the draft from the pressed slot to the slot under the pointer, either
   direction, across days if needed. Timed drafts are capped just under 24 hours (like resize).
   All-day drafts span whole days. A drag starts after 4px of travel and clears the selection.

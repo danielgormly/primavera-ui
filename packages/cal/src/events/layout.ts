@@ -30,6 +30,12 @@ export interface EventLayout {
 //   }
 // }
 
+// Timed events are drawn at least this long, so a 3-minute event is as tall as a 15-minute one
+export const MIN_TIMED_MINUTES = 15;
+export function minTimedHeight(hourPx: number) {
+  return (hourPx * MIN_TIMED_MINUTES) / 60;
+}
+
 type DayLayoutMap = Map<string, EventLayout>;
 export type Cluster = { minY: number; maxY: number; segments: number };
 
@@ -100,7 +106,7 @@ export function calcDayLayout(
     const startTime = event.start < clip ? clip : event.start;
     const endTime = event.end > tomorrow ? tomorrow : event.end;
     const y = gridY(startTime, tomorrow, hourHeight);
-    const height = Math.max(gridY(endTime, tomorrow, hourHeight) - y, 22);
+    const height = Math.max(gridY(endTime, tomorrow, hourHeight) - y, minTimedHeight(hourHeight));
     const startsToday = event.start >= clip;
     const endsToday = event.end <= tomorrow;
     const segment = nextSegment(y, height);

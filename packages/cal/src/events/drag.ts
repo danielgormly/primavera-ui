@@ -10,13 +10,13 @@ import {
 } from "../time";
 import { EdgeScroll } from "./autoscroll";
 import { dispatchIntent, EVENT_CHANGE_INTENT, eventRefs } from "./intents";
+import { minTimedHeight } from "./layout";
 
 const DRAG_THRESHOLD_PX = 4; // movement before a press on an event becomes a drag
 export const SNAP_MIN = 15; // the grabbed event's start snaps to quarter hours (wall clock)
 export const SNAP_MS = SNAP_MIN * 60_000;
 const STACK_MAX = 3; // events stacked beneath the grabbed one in the preview
 const STACK_OFFSET_PX = 4;
-const MIN_TIMED_HEIGHT = 22; // matches calcDayLayout
 
 interface Delta {
   days: number; // calendar days, so moves keep wall-clock time across DST
@@ -83,7 +83,7 @@ export function timedTargets(cal: PrimaveraCal, start: Date, end: Date) {
     div.style.transform = `translate(${cal.transform.dateToX(day)}px, ${y}px)`;
     div.style.width = `calc(${dayPx}px - var(--day-gap-right))`;
     const height = gridY(to, localEnd.valueOf(), hourPx) - y; // clock hours, as calcDayLayout
-    div.style.height = `${Math.max(height, MIN_TIMED_HEIGHT)}px`;
+    div.style.height = `${Math.max(height, minTimedHeight(hourPx))}px`;
     targets.push(div);
   }
   return targets;
