@@ -10,10 +10,12 @@ export {
   EVENT_CREATE_INTENT,
   EVENT_CHANGE_INTENT,
   EVENT_DELETE_INTENT,
+  EVENT_PASTE_INTENT,
   type EventRef,
   type EventCreateIntentDetail,
   type EventChangeIntentDetail,
   type EventDeleteIntentDetail,
+  type EventPasteIntentDetail,
   type CalIntentEventMap,
 } from "./events/intents";
 export {
@@ -33,6 +35,10 @@ export {
 } from "./events/range";
 export {
   EVENT_CONTEXT_MENU_EVENT,
+  CONTEXT_MENU_EVENT,
   type EventContextMenuDetail,
+  type ContextMenuDetail,
 } from "./events/context-menu";
+export { EventClipboard, type CopiedEvent } from "./events/clipboard";
+export { type PastePoint } from "./time";
 export { type CalLabels } from "./locale";

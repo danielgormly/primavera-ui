@@ -8,6 +8,8 @@ import {
   gridY,
   localZeroDate,
   minutesOfDay,
+  pasteDelta,
+  shiftSpan,
   validateUTCMidnight,
 } from "./time";
 import { getDayLabel, getDayTitle } from "./locale";
@@ -130,5 +132,55 @@ describe("time formats", () => {
     expect(getHourLabel(12, true)).toBe("12pm");
     expect(getHourLabel(24, true)).toBe("12am");
     expect(getHourLabel(1, true)).toBe("1am");
+  });
+});
+
+describe("pasting", () => {
+  const timed = (d: number, h: number, m: number, mins: number) => {
+    const start = new Date(2026, 11, d, h, m);
+    return { start, end: new Date(start.valueOf() + mins * 60_000), allDay: false };
+  };
+  const allDay = (d: number, days = 1) => ({
+    start: new Date(2026, 11, d),
+    end: new Date(2026, 11, d + days),
+    allDay: true,
+  });
+  const paste = (spans: ReturnType<typeof timed>[], at: { date: Date; allDay: boolean }) => {
+    const delta = pasteDelta(spans, at);
+    return spans.map((span) => shiftSpan(span, delta));
+  };
+  test("the earliest event starts at the point and the rest keep their offsets", () => {
+    const out = paste([timed(8, 14, 0, 30), timed(7, 9, 30, 60), timed(7, 11, 0, 45)], {
+      date: new Date(2026, 11, 18, 13, 15),
+      allDay: false,
+    });
+    expect(out[1]).toEqual({ start: new Date(2026, 11, 18, 13, 15), end: new Date(2026, 11, 18, 14, 15) });
+    expect(out[2]).toEqual({ start: new Date(2026, 11, 18, 14, 45), end: new Date(2026, 11, 18, 15, 30) });
+    expect(out[0]).toEqual({ start: new Date(2026, 11, 19, 17, 45), end: new Date(2026, 11, 19, 18, 15) });
+  });
+  test("pasting earlier in the day moves events back", () => {
+    const [out] = paste([timed(7, 22, 0, 60)], { date: new Date(2026, 11, 3, 6, 0), allDay: false });
+    expect(out.start).toEqual(new Date(2026, 11, 3, 6, 0));
+    expect(out.end).toEqual(new Date(2026, 11, 3, 7, 0));
+  });
+  test("in the all-day row events move by whole days and keep their times", () => {
+    const out = paste([timed(7, 9, 30, 60), allDay(8, 2)], {
+      date: new Date(2026, 11, 20),
+      allDay: true,
+    });
+    expect(out[0].start).toEqual(new Date(2026, 11, 20, 9, 30));
+    expect(out[1]).toEqual({ start: new Date(2026, 11, 21), end: new Date(2026, 11, 23) });
+  });
+  test("all-day events stay whole days when pasted on the time grid", () => {
+    const out = paste([allDay(7), timed(8, 10, 0, 60)], {
+      date: new Date(2026, 11, 20, 14, 0),
+      allDay: false,
+    });
+    expect(out[0]).toEqual({ start: new Date(2026, 11, 20), end: new Date(2026, 11, 21) });
+    // The earliest timed event takes the point's time of day
+    expect(out[1].start).toEqual(new Date(2026, 11, 21, 14, 0));
+  });
+  test("nothing copied is no shift", () => {
+    expect(pasteDelta([], { date: new Date(), allDay: false })).toEqual({ days: 0, minutes: 0 });
   });
 });

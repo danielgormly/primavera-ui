@@ -6,6 +6,9 @@ import {
   gridY,
   minutesOfDay,
   oneDayMs,
+  shiftSpan,
+  type Span,
+  type SpanDelta,
   utcZeroDate,
 } from "../time";
 import { EdgeScroll } from "./autoscroll";
@@ -18,31 +21,16 @@ export const SNAP_MS = SNAP_MIN * 60_000;
 const STACK_MAX = 3; // events stacked beneath the grabbed one in the preview
 const STACK_OFFSET_PX = 4;
 
-interface Delta {
-  days: number; // calendar days, so moves keep wall-clock time across DST
-  minutes: number; // wall-clock minutes added after the day shift; timed events only
-}
+type Delta = SpanDelta;
 
 // Rendered in the all-day row rather than the time grid (see coordinator.tick)
-function isAllDayRow(event: CalendarEvent) {
+export function isAllDayRow(event: Span) {
   return (
     event.allDay || event.end.valueOf() - event.start.valueOf() >= oneDayMs
   );
 }
 
-// Where an event lands for a given delta. All-day events only move by whole days.
-function moved(event: CalendarEvent, delta: Delta) {
-  if (event.allDay) {
-    return {
-      start: addDays(event.start, delta.days),
-      end: addDays(event.end, delta.days),
-    };
-  }
-  const start = addDays(event.start, delta.days);
-  start.setMinutes(start.getMinutes() + delta.minutes); // wall clock, like the grid
-  const end = new Date(start.valueOf() + event.end.valueOf() - event.start.valueOf());
-  return { start, end };
-}
+const moved = shiftSpan;
 
 // Pointer in scroll content px, with y measured from the top of the time grid
 export function gridPoint(cal: PrimaveraCal, clientX: number, clientY: number) {

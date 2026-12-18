@@ -35,7 +35,7 @@ export type DraftCommitFields = Omit<
 type Area = "grid" | "all-day";
 
 // Local midnight of the day column under scroll content x
-function dayAt(cal: PrimaveraCal, x: number) {
+export function dayAt(cal: PrimaveraCal, x: number) {
   const key = new Date(
     cal.transform.originDate + Math.floor(x / cal.transform.dayPx) * oneDayMs,
   );

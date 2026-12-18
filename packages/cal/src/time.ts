@@ -175,3 +175,56 @@ export function minutesOfDay(date: Date) {
 export function atLocalMinutes(date: Date, days: number, minutes: number) {
   return new Date(date.getFullYear(), date.getMonth(), date.getDate() + days, 0, minutes);
 }
+
+export interface Span {
+  start: Date;
+  end: Date;
+  allDay: boolean;
+}
+
+export interface SpanDelta {
+  days: number; // calendar days, so moves keep wall-clock time across DST
+  minutes: number; // wall-clock minutes added after the day shift; timed events only
+}
+
+// Where an event lands for a given delta. All-day events only move by whole days; timed
+// events keep their elapsed duration.
+export function shiftSpan(span: Span, delta: SpanDelta) {
+  if (span.allDay) {
+    return {
+      start: addDays(span.start, delta.days),
+      end: addDays(span.end, delta.days),
+    };
+  }
+  const start = addDays(span.start, delta.days);
+  start.setMinutes(start.getMinutes() + delta.minutes); // wall clock, like the grid
+  const end = new Date(start.valueOf() + span.end.valueOf() - span.start.valueOf());
+  return { start, end };
+}
+
+// A place to paste: a moment on the time grid, or (allDay) local midnight of a day in the
+// all-day row
+export interface PastePoint {
+  date: Date;
+  allDay: boolean;
+}
+
+// The shift that pastes a group of events at a point, keeping them in formation. The earliest
+// event lands on the point's day. On the time grid the earliest timed event also takes the
+// point's time of day, so a group led by a timed event starts exactly at the point; in the
+// all-day row every event keeps its time.
+export function pasteDelta(spans: Span[], at: PastePoint): SpanDelta {
+  let first: Span | undefined;
+  let firstTimed: Span | undefined;
+  for (const span of spans) {
+    if (!first || span.start < first.start) first = span;
+    if (!span.allDay && (!firstTimed || span.start < firstTimed.start)) firstTimed = span;
+  }
+  if (!first) return { days: 0, minutes: 0 };
+  const days = Math.round(
+    (utcZeroDate(at.date).valueOf() - utcZeroDate(first.start).valueOf()) / oneDayMs,
+  );
+  const minutes =
+    at.allDay || !firstTimed ? 0 : minutesOfDay(at.date) - minutesOfDay(firstTimed.start);
+  return { days, minutes };
+}

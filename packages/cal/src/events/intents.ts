@@ -9,6 +9,7 @@ import { CalendarEventPatch } from "../model";
 export const EVENT_CREATE_INTENT = "cal-event-create";
 export const EVENT_CHANGE_INTENT = "cal-event-change";
 export const EVENT_DELETE_INTENT = "cal-event-delete";
+export const EVENT_PASTE_INTENT = "cal-event-paste";
 
 export interface EventRef {
   id: string;
@@ -33,10 +34,23 @@ export interface EventDeleteIntentDetail {
   events: EventRef[];
 }
 
+// Copied events pasted at a point (see clipboard.ts): new events for the consumer to create,
+// with the copied fields and their shifted times. `from` is the event each was copied from
+// (which may since have been deleted), for carrying over fields the calendar doesn't hold.
+export interface EventPasteIntentDetail {
+  events: (EventCreateIntentDetail & {
+    title: string;
+    color: string;
+    done?: boolean;
+    from: EventRef;
+  })[];
+}
+
 export interface CalIntentEventMap {
   [EVENT_CREATE_INTENT]: CustomEvent<EventCreateIntentDetail>;
   [EVENT_CHANGE_INTENT]: CustomEvent<EventChangeIntentDetail>;
   [EVENT_DELETE_INTENT]: CustomEvent<EventDeleteIntentDetail>;
+  [EVENT_PASTE_INTENT]: CustomEvent<EventPasteIntentDetail>;
 }
 
 export function dispatchIntent<K extends keyof CalIntentEventMap>(

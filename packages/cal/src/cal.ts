@@ -31,6 +31,7 @@ import { EventSelection } from "./events/selection";
 import { EventDrag } from "./events/drag";
 import { EventResize } from "./events/resize";
 import { EventCreate } from "./events/create";
+import { EventClipboard, pastePointAt } from "./events/clipboard";
 import { TASK_CHECK_SELECTOR, taskCheckClick } from "./events/task";
 import {
   dispatchIntent,
@@ -39,7 +40,9 @@ import {
 } from "./events/intents";
 import { RANGE_CHANGE_EVENT, type VisibleRange } from "./events/range";
 import {
+  CONTEXT_MENU_EVENT,
   EVENT_CONTEXT_MENU_EVENT,
+  type ContextMenuDetail,
   type EventContextMenuDetail,
 } from "./events/context-menu";
 
@@ -93,6 +96,7 @@ export class PrimaveraCal {
   drag = new EventDrag(this);
   resize = new EventResize(this);
   create = new EventCreate(this);
+  clipboard = new EventClipboard(this);
   stats?: { begin: () => void; end: () => void };
   // Interactions
   dragSelect = false;
@@ -311,6 +315,10 @@ export class PrimaveraCal {
     this.animateScrollToDay(day);
   };
   keyDown(event: KeyboardEvent) {
+    if (event.key === "Escape" && this.clipboard.point) {
+      this.clipboard.dismiss();
+      return;
+    }
     if (event.key === "Escape" && this.create.draft) {
       this.create.discard();
       return;
@@ -388,8 +396,10 @@ export class PrimaveraCal {
   // A context menu press isn't a click or the start of a drag. On macOS ctrl+click is a primary
   // button press, so it arms a drag (or resize) before `contextmenu` fires, and with a native
   // menu open the mouseup never arrives. Whatever was armed or underway is dropped, and the
-  // click that may follow is swallowed. On an event, the consumer is told where to put a menu.
+  // click that may follow is swallowed. The consumer is told where to put a menu: for an event,
+  // or for the point pressed on empty space (which is marked while the consumer's menu is up).
   contextMenu(event: MouseEvent) {
+    this.clipboard.dismiss();
     this.drag.end();
     this.resize.end();
     this.create.cancel();
@@ -397,7 +407,10 @@ export class PrimaveraCal {
     const id = (event.target as Element | null)?.closest<HTMLElement>("[data-event-id]")
       ?.dataset.eventId;
     const calEvent = id ? this.db.get(id) : undefined;
-    if (!calEvent) return;
+    if (!calEvent) {
+      if (!id) this.emptyContextMenu(event);
+      return;
+    }
     this.create.discard(); // like any other press on an event
     // The menu acts on the selection: an unselected event replaces it, a selected one keeps it
     if (!this.selection.has(calEvent.id)) this.selection.set([calEvent.id]);
@@ -415,8 +428,23 @@ export class PrimaveraCal {
     );
     if (shown === false) event.preventDefault(); // the consumer's menu replaces the native one
   }
+  emptyContextMenu(event: MouseEvent) {
+    const point = pastePointAt(this, event.target as Element | null, event.clientX, event.clientY);
+    if (!point) return;
+    const shown = this.container?.dispatchEvent(
+      new CustomEvent<ContextMenuDetail>(CONTEXT_MENU_EVENT, {
+        detail: { ...point, clientX: event.clientX, clientY: event.clientY },
+        bubbles: true,
+        cancelable: true,
+      }),
+    );
+    if (shown !== false) return; // native menu: no telling when it closes, so nothing is marked
+    event.preventDefault();
+    this.clipboard.mark(point);
+  }
   mouseDown(event: MouseEvent) {
     this.suppressClick = false;
+    this.clipboard.dismiss();
     // A task's checkbox only toggles (on click): no drag, resize or draft, draft kept
     if ((event.target as Element | null)?.closest(TASK_CHECK_SELECTOR)) {
       this.drag.suppressClick = this.resize.suppressClick = this.create.suppressClick = false;
@@ -566,6 +594,7 @@ export class PrimaveraCal {
       this.resizeCal();
       this.coordinator.resize();
       this.create.render(); // dayPx changed
+      this.clipboard.render();
     }
     this.transform.updateClipspace();
     this.coordinator.tick();
@@ -597,6 +626,7 @@ export class PrimaveraCal {
     this.resizeObserver = undefined;
     this.drag.end();
     this.resize.end();
+    this.clipboard.dismiss();
     this.create.end(); // emits a null draft if one was open, so the consumer can close its editor
     this.unsubscribeDB();
     this.coordinator.destroy();

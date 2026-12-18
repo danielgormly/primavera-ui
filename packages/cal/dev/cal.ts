@@ -9,6 +9,8 @@ import {
   EVENT_DELETE_INTENT,
   DRAFT_CHANGE_EVENT,
   EVENT_CONTEXT_MENU_EVENT,
+  CONTEXT_MENU_EVENT,
+  EVENT_PASTE_INTENT,
 } from "../src";
 import type {
   VisibleRange,
@@ -16,6 +18,8 @@ import type {
   DraftChangeDetail,
   EventCreateIntentDetail,
   EventContextMenuDetail,
+  ContextMenuDetail,
+  EventPasteIntentDetail,
 } from "../src";
 import { eventColours } from "../src/colours";
 
@@ -140,15 +144,96 @@ cal.container!.addEventListener(EVENT_CREATE_INTENT, (e) => {
   const { start, end, allDay, title } = (e as CustomEvent<EventCreateIntentDetail>).detail;
   db.upsert({ id: crypto.randomUUID(), title: title ?? "", start, end, allDay, color: pick("purple") });
 });
-// A real consumer would open its menu here; preventDefault() keeps the native one away
+// Pasted copies become new events, which are then selected
+cal.container!.addEventListener(EVENT_PASTE_INTENT, (e) => {
+  const { events } = (e as CustomEvent<EventPasteIntentDetail>).detail;
+  const created = events.map(({ from, ...fields }) => ({ ...fields, id: crypto.randomUUID() }));
+  db.upsert(created);
+  cal.selection.set(created.map((event) => event.id));
+});
+// Stand-in menus: copy (or cut) from an event, paste from empty space
 cal.container!.addEventListener(EVENT_CONTEXT_MENU_EVENT, (e) => {
-  const { id, clientX, clientY } = (e as CustomEvent<EventContextMenuDetail>).detail;
+  const { clientX, clientY } = (e as CustomEvent<EventContextMenuDetail>).detail;
   e.preventDefault();
-  console.log("context menu", id, `@ ${clientX},${clientY}`, "selection", [...cal.selection.ids]);
+  const count = cal.selection.ids.size;
+  const label = count > 1 ? ` ${count} events` : "";
+  showMenu(clientX, clientY, [
+    { label: `Copy${label}`, run: () => cal.clipboard.copy() },
+    {
+      label: `Cut${label}`,
+      run: () => {
+        cal.clipboard.copy();
+        db.delete([...cal.selection.ids]);
+      },
+    },
+    { label: `Delete${label}`, run: () => db.delete([...cal.selection.ids]) },
+  ]);
+});
+cal.container!.addEventListener(CONTEXT_MENU_EVENT, (e) => {
+  const { clientX, clientY } = (e as CustomEvent<ContextMenuDetail>).detail;
+  e.preventDefault(); // the calendar marks the point until paste() or dismiss()
+  const count = cal.clipboard.size;
+  showMenu(
+    clientX,
+    clientY,
+    [
+      {
+        label: count > 1 ? `Paste ${count} events` : "Paste",
+        disabled: !count,
+        run: () => cal.clipboard.paste(),
+      },
+    ],
+    () => cal.clipboard.dismiss(),
+  );
 });
 draftEditor();
 (window as any).cal = cal;
 (window as any).db = db; // poke at live updates from the console
+
+// A bare-bones context menu. Closes on a pick, a press elsewhere, Escape or scroll.
+let closeMenu = () => {};
+function showMenu(
+  x: number,
+  y: number,
+  items: { label: string; disabled?: boolean; run: () => void }[],
+  onClose = () => {},
+) {
+  closeMenu();
+  const menu = document.createElement("div");
+  menu.style.cssText =
+    `position:fixed;z-index:1000;left:${x}px;top:${y}px;min-width:140px;padding:4px;` +
+    "font:13px system-ui;border-radius:6px;box-shadow:0 4px 12px rgb(0 0 0 / 0.25);" +
+    `border:1px solid ${params.theme === "dark" ? "#333" : "#ddd"};` +
+    `background:${params.theme === "dark" ? "#1a1a1a" : "#fff"};`;
+  const close = () => {
+    menu.remove();
+    removeEventListener("mousedown", onDown, true);
+    removeEventListener("keydown", onKey, true);
+    removeEventListener("scroll", close, true);
+    closeMenu = () => {};
+    onClose();
+  };
+  const onDown = (e: MouseEvent) => !menu.contains(e.target as Node) && close();
+  const onKey = (e: KeyboardEvent) => e.key === "Escape" && close();
+  for (const item of items) {
+    const button = document.createElement("button");
+    button.textContent = item.label;
+    button.disabled = !!item.disabled;
+    button.style.cssText =
+      "display:block;width:100%;padding:5px 8px;border:0;border-radius:4px;background:none;" +
+      `color:inherit;font:inherit;text-align:left;${item.disabled ? "opacity:0.4;" : "cursor:pointer;"}`;
+    button.addEventListener("click", () => {
+      item.run();
+      close();
+    });
+    menu.appendChild(button);
+  }
+  document.body.appendChild(menu);
+  closeMenu = close;
+  addEventListener("mousedown", onDown, true);
+  addEventListener("keydown", onKey, true);
+  addEventListener("scroll", close, true);
+}
 
 // Floating title input beside a new event draft. Typing anything keeps the draft: Enter or
 // clicking away creates it. Escape, or leaving it empty, discards it.

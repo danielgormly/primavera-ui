@@ -48,4 +48,29 @@ html[data-theme="dark"] #cal { --cal-bg: #0b0d10; }
 
 Each event has a pill: a bar in its colour along its left edge. `cal.setPills(false)` hides them, before or after mount; `cal.setPills(true)` brings them back.
 
+## Copy and paste
+
+The calendar has no menu of its own. Wire `cal.clipboard` to yours:
+
+```js
+import { CONTEXT_MENU_EVENT, EVENT_CONTEXT_MENU_EVENT, EVENT_PASTE_INTENT } from "@primavera-ui/cal";
+
+// Right-click on an event: offer Copy
+cal.container.addEventListener(EVENT_CONTEXT_MENU_EVENT, (e) => {
+  e.preventDefault();
+  showMenu(e.detail, [{ label: "Copy", run: () => cal.clipboard.copy() }]); // the selection
+});
+// Right-click on empty space: the calendar marks the point and previews the paste
+cal.container.addEventListener(CONTEXT_MENU_EVENT, (e) => {
+  e.preventDefault();
+  showMenu(e.detail, [{ label: "Paste", run: () => cal.clipboard.paste() }], {
+    onClose: () => cal.clipboard.dismiss(),
+  });
+});
+// The earliest copy starts at the point; the rest keep their offsets from it
+cal.container.addEventListener(EVENT_PASTE_INTENT, (e) => {
+  db.upsert(e.detail.events.map(({ from, ...event }) => ({ ...event, id: crypto.randomUUID() })));
+});
+```
+
 MIT © Daniel Gormly

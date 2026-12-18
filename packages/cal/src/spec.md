@@ -138,19 +138,53 @@ Events are drafted from empty space, then committed or discarded by the consumer
 
 ## Context menu
 
-The calendar draws no menu of its own. It reports a context menu press on an event so the
-consumer can show one.
+The calendar draws no menu of its own. It reports a context menu press, on an event or on
+empty space, so the consumer can show one.
 
 - `cal-event-contextmenu` fires on the container (bubbling) with
   `{ id, source?, clientX, clientY }` for a right-click, a ctrl+click on macOS, or the menu
-  key on an event (timed or all-day). Nothing fires for empty space.
-- Calling `preventDefault()` on it suppresses the browser's own menu. Otherwise the native
+  key on an event (timed or all-day).
+- `cal-contextmenu` fires the same way for a right-click (or ctrl+click) on empty space, with
+  `{ date, allDay, clientX, clientY }`. On the time grid `date` is the start of the 15-minute
+  slot under the pointer (wall clock). In the all-day row `allDay` is true and `date` is local
+  midnight of the day.
+- Calling `preventDefault()` on either suppresses the browser's own menu. Otherwise the native
   menu opens as usual.
 - An unselected event becomes the selection before the event fires. A selected one leaves
   the selection as it is, so a menu can act on everything selected (`cal.selection.ids`).
 - The press never selects additively, drags, resizes or drafts: anything armed or underway
   is dropped (a drag or resize in progress is cancelled, as with Escape), and a click that
   follows is ignored. On an event it also discards an open draft, like any press on an event.
+
+## Copy and paste
+
+The calendar keeps its own clipboard (`cal.clipboard`), separate from the system's. It binds
+no keys and draws no menu: the consumer calls `copy()` and `paste()`, usually from its
+context menus.
+
+- `cal.clipboard.copy(ids?)` copies events, the selection by default, replacing what was
+  copied before. It returns how many were copied; copying nothing keeps the last copy.
+  Copies are snapshots, so they outlive changes to (or deletion of) the originals: cut is
+  `copy()` followed by a delete. `cal.clipboard.size` is the count and `clear()` empties it.
+- A `cal-contextmenu` the consumer `preventDefault()`s **marks** its point
+  (`cal.clipboard.point`): a line across the day at that time, or the day's cell in the
+  all-day row, plus a dashed outline wherever each copied event would land. With the native
+  menu left to open, nothing is marked.
+- `cal.clipboard.paste(at?)` pastes at `{ date, allDay }`, the marked point by default. It
+  dispatches `cal-event-paste` with `{ events }`: each has the copy's `title`, `color`,
+  `allDay` and `done`, its new `start` and `end`, and `from: { id, source? }` naming the
+  event it was copied from. The consumer creates them (and may select them). It returns
+  false, dispatching nothing, when there is no point or nothing copied. The copies are kept,
+  to paste again.
+- Pasted events keep their formation. The earliest lands on the point's day, and every event
+  moves by the same number of calendar days. On the time grid they also move by the same
+  wall-clock minutes, so the earliest timed event takes the point's time of day: a group led
+  by a timed event starts exactly at the point. Timed events keep their elapsed duration.
+- All-day events only move by whole days, wherever they are pasted. In the all-day row
+  timed events keep their times too.
+- The mark clears on `paste()`, `cal.clipboard.dismiss()`, Escape (focus on the calendar),
+  or the next press on the calendar. A consumer whose menu closes without pasting calls
+  `dismiss()`.
 
 ## Tasks
 

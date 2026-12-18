@@ -644,6 +644,18 @@ export function createCalStyleTag(instanceId: string) {
       height: 24px;
       border-radius: 3px;
     }
+    /* Paste point and preview (see events/clipboard.ts) */
+    #${instanceId} .paste-line {
+      position: absolute;
+      top: -1px;
+      left: 0;
+      height: 2px;
+      border-radius: 1px;
+      background: #3b82f6;
+    }
+    #${instanceId} .paste-target {
+      border-style: dashed;
+    }
     /* New event draft (see events/create.ts) */
     #${instanceId}.creating-events, #${instanceId}.creating-events * {
       cursor: default !important;
