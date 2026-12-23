@@ -124,14 +124,13 @@ event is still filled with its pill colour.
 
 Events are drafted from empty space, then committed or discarded by the consumer.
 
-- **Tap** on the time grid drafts 30 minutes from the start of the 15-minute slot under the
-  pointer (wall clock), pulled back to end by midnight. Tap on the all-day row drafts that
-  whole day.
+- **Double-click** on the time grid drafts 30 minutes from the start of the 15-minute slot
+  under the pointer (wall clock), pulled back to end by midnight. Double-click on the all-day
+  row drafts that whole day.
 - **Drag** stretches the draft from the pressed slot to the slot under the pointer, either
   direction, across days if needed. Timed drafts are capped just under 24 hours (like resize).
   All-day drafts span whole days. A drag starts after 4px of travel and clears the selection.
-- A tap while events are selected, or while a draft is open, only dismisses those. Stray
-  clicks never draft an event. A drag always drafts.
+- A **single click** never drafts. It only clears the selection and dismisses an open draft.
 - Modifier presses (shift, cmd, ctrl, alt) are left for selection.
 - On release the draft stays highlighted and `cal-draft-change` fires with
   `{ draft: { start, end, allDay } }`. `cal.create.rect()` gives the highlight's client rect

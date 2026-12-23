@@ -213,19 +213,21 @@ export function createCalStyleTag(instanceId: string) {
       overflow-x: hidden; /* TODO: Debug later but this is creating scrollbars even with it set to visible */
       overflow-y: hidden;
     }
+    /* The day lines: hairlines in the hour lines' colour (.time-grid-lines), so the grid
+       reads evenly both ways */
     #${instanceId}.light .day-events {
-      border-right: 1px solid #ebebeb;
+      border-right: 0.5px solid #e8e8e8;
     }
     #${instanceId}.dark .day-events {
-      border-right: 1px solid #2a2a2a;
+      border-right: 0.5px solid #252525;
     }
     #${instanceId}.light .time-label-col {
       background: var(--_bg);
-      border-right: 1px solid #ebebeb;
+      border-right: 0.5px solid #e8e8e8;
     }
     #${instanceId}.dark .time-label-col {
       background: var(--_bg);
-      border-right: 1px solid #2a2a2a;
+      border-right: 0.5px solid #252525;
     }
     #${instanceId}.light .date-label {
       background: var(--_bg);
@@ -461,7 +463,7 @@ export function createCalStyleTag(instanceId: string) {
     /* Now line, drawn by each day at --now-y (set by NowMarker). It lives in .day-events (already
        offset below the all-day row) between the unselected events (z = --segment) and the
        selected plane (z >= 10000, see .event.selected), so it covers unselected events but not
-       selected ones. .day-events clips its 1px right border, so the day fills that divider pixel
+       selected ones. .day-events clips its hairline right border, so the day fills that divider
        itself (::after) to keep the line unbroken. */
     #${instanceId} .day-events::before,
     #${instanceId} .day:not(.today)::after {
@@ -480,7 +482,7 @@ export function createCalStyleTag(instanceId: string) {
     #${instanceId} .day:not(.today)::after {
       top: calc(var(--now-y, -100px) + 26px * (var(--rows) + 1));
       right: 0;
-      width: 1px;
+      width: 0.5px; /* the day line's width */
       z-index: 5;
       transition: 0.2s top;
     }

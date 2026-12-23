@@ -11,7 +11,7 @@ import {
 
 export const DRAFT_CHANGE_EVENT = "cal-draft-change";
 
-const TAP_MIN = 30; // length of a timed draft made by a tap; a drag still stretches by slots
+const TAP_MIN = 30; // length of a timed draft made by a double-click; a drag stretches by slots
 const CREATE_THRESHOLD_PX = 4; // movement before a press on empty grid becomes a drag
 // Longest a timed draft can be: at a day or more it would belong in the all-day row
 const MAX_DURATION_MS = oneDayMs - SNAP_MS;
@@ -42,14 +42,14 @@ export function dayAt(cal: PrimaveraCal, x: number) {
   return new Date(key.getUTCFullYear(), key.getUTCMonth(), key.getUTCDate());
 }
 
-// Creates events from empty space. Tapping the time grid drafts a quarter hour, tapping the
-// all-day row a whole day; dragging stretches the draft across slots (or days). Releasing
-// leaves the draft highlighted and emits DRAFT_CHANGE_EVENT, so the consumer can open an
-// editor beside it (see `rect()`). The consumer then calls `commit()`, which dispatches a
-// create intent, or `discard()`. Escape and taps elsewhere discard it too.
+// Creates events from empty space. Double-clicking the time grid drafts half an hour,
+// double-clicking the all-day row a whole day; dragging stretches a draft across slots (or
+// days). Releasing leaves the draft highlighted and emits DRAFT_CHANGE_EVENT, so the consumer
+// can open an editor beside it (see `rect()`). The consumer then calls `commit()`, which
+// dispatches a create intent, or `discard()`. Escape and clicks elsewhere discard it too.
 //
-// A tap while events are selected or a draft is open only dismisses those, so a stray click
-// never drafts an event. A drag always drafts.
+// A single click never drafts: it only dismisses an open draft (and, in cal.click, the
+// selection).
 export class EventCreate {
   cal: PrimaveraCal;
   draft: Draft | null = null; // shown, awaiting commit/discard
@@ -57,8 +57,8 @@ export class EventCreate {
     area: Area;
     x: number;
     y: number;
-    dismissOnly: boolean; // tap only dismisses the selection / open draft
   } | null = null;
+  private tapped = false; // the last press on empty space was released without dragging
   private dragging = false;
   private area: Area = "grid";
   private anchor = { start: 0, end: 0 }; // slot (or day) pressed, ms
@@ -87,12 +87,7 @@ export class EventCreate {
     if (target.closest(".day-events")) area = "grid";
     else if (target.closest(".all-day, .all-day-events")) area = "all-day";
     else return false;
-    this.pending = {
-      area,
-      x: event.clientX,
-      y: event.clientY,
-      dismissOnly: this.draft !== null || this.cal.selection.ids.size > 0,
-    };
+    this.pending = { area, x: event.clientX, y: event.clientY };
     window.addEventListener("mousemove", this.onMove);
     window.addEventListener("mouseup", this.onUp);
     return true;
@@ -111,15 +106,17 @@ export class EventCreate {
       this.update();
     }
   };
-  private onUp = () => {
+  private onUp = (event: MouseEvent) => {
     const pending = this.pending;
     if (pending) {
-      // A tap: dismiss whatever was open, or draft the default length (all-day: the day)
+      // A single click only dismisses an open draft (the click clears the selection). The
+      // second of a double-click drafts the default length (all-day: the day). Both presses
+      // must be clicks: one that follows a drag's release closely isn't a double-click.
       this.stopListening();
-      if (pending.dismissOnly) {
-        this.discard();
-        return; // the click clears the selection
-      }
+      this.discard();
+      const double = event.detail >= 2 && this.tapped;
+      this.tapped = true;
+      if (!double) return;
       this.client = { x: pending.x, y: pending.y };
       this.area = pending.area;
       this.anchor = this.slotAt(this.client.x, this.client.y, TAP_MIN);
@@ -148,6 +145,7 @@ export class EventCreate {
   private begin() {
     const pending = this.pending!;
     this.pending = null;
+    this.tapped = false;
     this.dragging = true;
     this.area = pending.area;
     this.client = { x: pending.x, y: pending.y };
