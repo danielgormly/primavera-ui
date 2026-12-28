@@ -120,6 +120,7 @@ export class PrimaveraMiniCal {
   markedDay: string | null = null; // day stamp
   selectedDay: string | null = null; // day stamp
   previewDay: string | null = null; // day stamp
+  eventDays: ReadonlySet<string> = new Set(); // day stamps, see setEventDays()
   isDisabled: ((date: Date) => boolean) | null = null; // see setDisabledDays()
   range: { from: string; to: string } | null = null; // day stamps, inclusive
   destroyed = false;
@@ -303,6 +304,13 @@ export class PrimaveraMiniCal {
       this.focusedDay = back.focusedDay;
       this.showMonth(back.month);
     }
+    this.render();
+  }
+  // Underlines days that have something on. Replaces the days set before; null (or none)
+  // clears them. Repeats are fine, so the dates of a list of events can be passed as they are.
+  // Never pages: these are background information, not a day being pointed at.
+  setEventDays(dates: Iterable<Date> | null) {
+    this.eventDays = new Set(Array.from(dates ?? [], dayStamp));
     this.render();
   }
   // Days `isDisabled` returns true for are dimmed, can't be picked and are skipped by the
@@ -688,7 +696,7 @@ export class PrimaveraMiniCal {
     const today = dayStamp(now);
     this.today = today;
     const focused = dayStamp(this.focusedDay);
-    const { range, markedDay, selectedDay, previewDay } = this;
+    const { range, markedDay, selectedDay, previewDay, eventDays } = this;
     // Collapsed, the label is all there is: today's date in place of the month
     this.label!.textContent = this.collapsed
       ? getDateLabel(now, this.monthFormat, this.locale)
@@ -716,6 +724,10 @@ export class PrimaveraMiniCal {
         button.toggleAttribute("data-marked", stamp === markedDay);
         button.toggleAttribute("data-selected", stamp === selectedDay);
         button.toggleAttribute("data-preview", stamp === previewDay);
+        const hasEvent = eventDays.has(stamp);
+        button.toggleAttribute("data-event", hasEvent);
+        if (hasEvent) button.setAttribute("aria-description", this.labels.hasEvent);
+        else button.removeAttribute("aria-description");
         button.toggleAttribute("data-outside", !sameMonth(date, this.month));
         // aria-disabled rather than disabled: the tabbable day must stay focusable
         const disabled = this.dayDisabled(date);

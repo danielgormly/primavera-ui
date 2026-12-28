@@ -17,7 +17,7 @@ day; the time of day is ignored. Every `Date` handed out is a local midnight.
   dimmed but live.
 - Six weeks are always drawn by default (`fixedWeeks`), the extra filled from the next month,
   so the height holds as months page by.
-- The root fills its container's width up to `--minical-max-width` (224px) and centres beyond.
+- The root fills its container's width up to `--minical-max-width` (196px) and centres beyond.
 
 ## Sliding
 
@@ -64,6 +64,9 @@ it back out.
 - **Preview day** (`setPreviewDay`): a tint and a full-strength ring, for a day shown in
   passing, e.g. the date a typed suggestion under the cursor would set. On today or the
   selected day only the ring is added. It takes the place of the marked ring on the same day.
+- **Event days** (`setEventDays`): a muted 1px underline, two digits wide, below the number, for any number of days
+  that have something on. It shows alongside every other mark; on today, the selected day and
+  spill-over days it takes the day's text colour. Setting event days never pages.
 - **Disabled days** (`setDisabledDays`): dimmed further than spill-over days, with no hover.
   Any mark still shows on them, dimmed.
 - **Range** (`setRange`): days shaded as one band, rounded at its ends and where a week row
@@ -87,6 +90,8 @@ it back out.
 
 ## Interaction
 
+- A day's hit area is its whole cell, wider than its fill, so there are no dead gaps between
+  days or weeks.
 - Clicking a day emits `minical-day-pick`. A spill-over day also pages to its month.
 - The paging buttons move a month at a time.
 - One day in the grid is tabbable (the focused day): today to start with, or the first of
@@ -125,7 +130,7 @@ Moving the focused day out of the month shown pages to its month.
   which is a polite live region.
 - Days are buttons with role `gridcell`; today carries `aria-current="date"`, the selected
   day `aria-selected="true"`, disabled days `aria-disabled="true"` (not `disabled`, so the
-  focused day can always take focus).
+  focused day can always take focus). Event days carry an `aria-description` from the labels.
 - Weekday headings are `columnheader`s named by the full weekday name.
 - The header buttons have accessible names from the labels (see Language). The collapse
   button carries `aria-expanded` and `aria-controls` the grid.
@@ -144,6 +149,11 @@ Moving the focused day out of the month shown pages to its month.
 - `setMarkedDay(date: Date | null)`
 - `setSelectedDay(date: Date | null)`
 - `setPreviewDay(date: Date | null)`
+- `setEventDays(dates: Iterable<Date> | null)`: the days to underline, replacing those set
+  before; `null` clears them. Repeats are fine, so events' start dates can be passed as they
+  are. A multi-day event needs each of its days passed. To load days as months page by,
+  listen for `minical-month-change`; spill-over days are underlined too, so include up to
+  two weeks either side of the month.
 - `setDisabledDays(isDisabled: ((date: Date) => boolean) | null)`: days it returns `true`
   for are disabled; `null` enables all. It is called with local midnights for every day
   drawn on every draw, and by the keys: keep it cheap. Call `setDisabledDays` again when
@@ -180,7 +190,8 @@ English until `setLocale(locale, labels?)` is called.
   period (`sept.` → `sep`); weekday headings are cut to two. A malformed tag throws a
   `RangeError` and changes nothing.
 - `labels` are the calendar's own words: `prevMonth`, `nextMonth`, `today`, `collapse` and
-  `expand` (accessible names of the header buttons; the last three are also tooltips). Any left out are English, whatever was
+  `expand` (accessible names of the header buttons; the last three are also tooltips), and
+  `hasEvent` (accessible description of an event day). Any left out are English, whatever was
   set before.
 - `setLocale()` restores English.
 
@@ -194,22 +205,23 @@ theme's defaults:
 
 | Property | For |
 |---|---|
-| `--minical-max-width` | width cap of the calendar (224px) |
-| `--minical-text` | day numbers and the month label |
+| `--minical-max-width` | width cap of the calendar (196px) |
+| `--minical-text` | day numbers, weekday headings and the month label |
 | `--minical-muted` | header buttons |
-| `--minical-faint` | weekday headings and spill-over days |
+| `--minical-faint` | spill-over days |
 | `--minical-hover` | hover fill and today's week band |
 | `--minical-accent` | range band, marked ring and focus ring |
 | `--minical-accent` | (also) the selected fill and the preview tint and ring |
+| `--minical-event` | event underline (the muted colour) |
 | `--minical-today-bg` / `--minical-today-text` | today |
 | `--minical-selected-bg` / `--minical-selected-text` | the selected day (the accent; white on light, near-black on dark) |
 
 State is exposed as data attributes for further styling: `data-today`, `data-marked`,
-`data-selected`, `data-preview`, `data-disabled`, `data-outside` and `data-date` (`YYYY-MM-DD`) on `.minical-day`; `data-in-range`,
+`data-selected`, `data-preview`, `data-event`, `data-disabled`, `data-outside` and `data-date` (`YYYY-MM-DD`) on `.minical-day`; `data-in-range`,
 `data-range-start`, `data-range-end` on `.minical-cell`; `data-current-week` on `.minical-row`;
 `data-collapsed` on the root. The collapse button is `.minical-collapse`.
 
-A week row is 26px tall. The slide depends on it: restyle within it rather than resizing it.
+A week row is 22px tall. The slide depends on it: restyle within it rather than resizing it.
 
 ## Not yet
 

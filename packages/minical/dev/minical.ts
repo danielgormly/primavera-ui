@@ -25,6 +25,7 @@ const params = {
   theme: (root.getAttribute("data-theme") === "dark" ? "dark" : "light") as "light" | "dark",
   locale: "default",
   range: false,
+  eventDays: false,
   rangeDays: 7,
   pickSelects: false,
   span: false,
@@ -123,6 +124,10 @@ marks.addButton({ title: "Mark the 15th, three months on" }).on("click", () => {
   const now = new Date();
   minical.setMarkedDay(new Date(now.getFullYear(), now.getMonth() + 3, 15));
 });
+// Stand-ins for events: today, a few days around it (one twice) and some next month
+marks.addBinding(params, "eventDays", { label: "event days" }).on("change", ({ value }) =>
+  minical.setEventDays(value ? [-9, -2, 0, 1, 1, 5, 12, 33, 40].map(day) : null),
+);
 marks.addButton({ title: "Clear mark" }).on("click", () => minical.setMarkedDay(null));
 
 // A stand-in for a date picker: picking selects, days outside a span are off, and the preview

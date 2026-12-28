@@ -7,6 +7,7 @@ export interface MiniCalLabels {
   today: string; // accessible name and tooltip of the back-to-this-month button
   collapse: string; // accessible name and tooltip of the collapse button
   expand: string; // and of the same button while collapsed
+  hasEvent: string; // accessible description of a day underlined by setEventDays()
 }
 
 export const defaultLabels: MiniCalLabels = {
@@ -15,6 +16,7 @@ export const defaultLabels: MiniCalLabels = {
   today: "Today",
   collapse: "Collapse",
   expand: "Expand",
+  hasEvent: "Has events",
 };
 
 export type MonthFormat = "short" | "long";

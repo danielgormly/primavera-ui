@@ -1,8 +1,8 @@
 // Styles are scoped to the instance's root by id. Colours and the width cap are overridable
 // with --minical-* custom properties set on the root or any ancestor, see spec.md "Styling".
 
-// Height of a week row: a 24px day inside 1px padding top and bottom
-export const ROW_PX = 26;
+// Height of a week row: a 20px day inside 1px padding top and bottom
+export const ROW_PX = 22;
 // How long a slide between months takes
 export const SLIDE_MS = 260;
 export const SLIDE_EASING = "cubic-bezier(0.2, 0.8, 0.2, 1)";
@@ -15,7 +15,7 @@ export function createMiniCalStyleTag(instanceId: string) {
     ${root} {
       box-sizing: border-box;
       width: 100%;
-      max-width: var(--minical-max-width, 224px);
+      max-width: var(--minical-max-width, 196px);
       margin: 0 auto;
       font-size: 11px;
       color: var(--_text);
@@ -120,7 +120,6 @@ export function createMiniCalStyleTag(instanceId: string) {
       height: 22px;
       line-height: 22px;
       font-size: 10px;
-      color: var(--_faint);
       text-align: center;
     }
     ${root} .minical-viewport {
@@ -135,6 +134,7 @@ export function createMiniCalStyleTag(instanceId: string) {
       height: ${ROW_PX}px;
     }
     ${root} .minical-cell {
+      position: relative; /* what a day's ::before and ::after are placed against */
       box-sizing: border-box;
       height: ${ROW_PX}px;
       padding: 1px 0;
@@ -170,10 +170,17 @@ export function createMiniCalStyleTag(instanceId: string) {
       align-items: center;
       justify-content: center;
       width: 100%;
-      max-width: 26px;
-      height: 24px;
+      max-width: 22px;
+      height: 20px;
       color: var(--_text);
       border-radius: 6px;
+    }
+    /* A day's hit area is its whole cell, so there are no dead gaps between days. As part of
+       the button it brings the hover, cursor and focus with it. */
+    ${root} .minical-day::before {
+      content: "";
+      position: absolute;
+      inset: 0;
     }
     /* Days dim and undim as a slide carries them out of or into the month. Only during a
        slide: a day changing colour for any other reason (being selected) does so at once. */
@@ -203,6 +210,21 @@ export function createMiniCalStyleTag(instanceId: string) {
     ${root} .minical-day[data-selected] {
       color: var(--_selected-text);
       background: var(--_selected-bg);
+    }
+    /* A day with something on: a short underline below the number. In the day's own text colour
+       where the day is filled or dimmed, so it stays legible on the fill and dims with it. */
+    ${root} .minical-day[data-event]::after {
+      content: "";
+      position: absolute;
+      left: 50%;
+      bottom: 3px;
+      width: 2ch; /* two digits, whatever the font */
+      height: 1px;
+      margin-left: -1ch;
+      background: var(--minical-event, var(--_muted));
+    }
+    ${root} .minical-day[data-event]:is([data-today], [data-selected], [data-outside])::after {
+      background: currentColor;
     }
     /* Disabled days: dimmer than spill-over days, and dead to the pointer's hover */
     ${root} .minical-day[data-disabled] {

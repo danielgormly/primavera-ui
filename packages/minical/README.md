@@ -2,7 +2,7 @@
 
 DOM-backed vanilla JS mini calendar: a month at a glance for a sidebar, with today marked,
 keyboard navigation, a marked day and a shaded day range, plus what a date picker needs: a
-selected day, a preview day and disabled days. Months slide into one another as
+selected day, a preview day and disabled days. Days with events can be underlined. Months slide into one another as
 one continuous run of weeks. Zero dependencies.
 
 ```bash
@@ -23,6 +23,7 @@ minical.setMarkedDay(new Date(2026, 11, 24)); // ring a related day, paging to i
 minical.setRange({ start: new Date(2026, 11, 14), end: new Date(2026, 11, 21) }); // end exclusive
 minical.setSelectedDay(new Date(2026, 11, 24)); // fill the chosen day; picking doesn't select by itself
 minical.setPreviewDay(new Date(2027, 0, 4)); // highlight in passing; null pages back
+minical.setEventDays(events.map((e) => e.start)); // underline days that have events
 minical.setDisabledDays((d) => d < first || d > last); // dimmed, unpickable, skipped by the keys
 minical.setCollapsed(true); // just today's date in the header; its − / + button does the same
 minical.setLocale("fr", { prevMonth: "Mois précédent", nextMonth: "Mois suivant", today: "Aujourd’hui" });
