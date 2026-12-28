@@ -25,7 +25,6 @@ minical.setSelectedDay(new Date(2026, 11, 24)); // fill the chosen day; picking 
 minical.setPreviewDay(new Date(2027, 0, 4)); // highlight in passing; null pages back
 minical.setEventDays(events.map((e) => e.start)); // underline days that have events
 minical.setDisabledDays((d) => d < first || d > last); // dimmed, unpickable, skipped by the keys
-minical.setCollapsed(true); // just today's date in the header; its − / + button does the same
 minical.setLocale("fr", { prevMonth: "Mois précédent", nextMonth: "Mois suivant", today: "Aujourd’hui" });
 
 // later:

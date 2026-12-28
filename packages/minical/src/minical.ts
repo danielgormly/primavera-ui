@@ -13,12 +13,11 @@ import {
   startOfMonth,
   weeksBetween,
 } from "./dates";
-import { COLLAPSE_CHANGE_EVENT, DAY_PICK_EVENT, MONTH_CHANGE_EVENT } from "./events";
+import { DAY_PICK_EVENT, MONTH_CHANGE_EVENT } from "./events";
 import {
   type MiniCalLabels,
   type MonthFormat,
   defaultLabels,
-  getDateLabel,
   getMonthLabel,
   getWeekdayLabels,
 } from "./locale";
@@ -30,7 +29,6 @@ export interface MiniCalOptions {
   weekStart?: number; // first day of the week, 0 (Sunday) to 6 (Saturday); Monday if left out
   fixedWeeks?: boolean; // always draw six weeks so the height holds as months page by; default true
   monthFormat?: MonthFormat; // "Nov 2026" (short, the default) or "November 2026" (long)
-  collapsed?: boolean; // start collapsed to just today's date, see setCollapsed(); default false
 }
 
 // Days to shade as one band. Same shape as @primavera-ui/cal's VisibleRange, so a
@@ -87,8 +85,6 @@ function icon(size: number, viewBox: string, d: string, stroked: boolean) {
 
 const CHEVRON_UP = "M2 6.5 5 3.5 8 6.5";
 const CHEVRON_DOWN = "M2 3.5 5 6.5 8 3.5";
-const MINUS = "M2 5H8";
-const PLUS = "M2 5H8M5 2V8";
 // Radix Icons' `reset` (MIT): a return arrow
 const RESET =
   "M4.85355 2.14645C5.04882 2.34171 5.04882 2.65829 4.85355 2.85355L3.70711 4H9C11.4853 4 13.5 6.01472 13.5 8.5C13.5 10.9853 11.4853 13 9 13H5C4.72386 13 4.5 12.7761 4.5 12.5C4.5 12.2239 4.72386 12 5 12H9C10.933 12 12.5 10.433 12.5 8.5C12.5 6.567 10.933 5 9 5H3.70711L4.85355 6.14645C5.04882 6.34171 5.04882 6.65829 4.85355 6.85355C4.65829 7.04882 4.34171 7.04882 4.14645 6.85355L2.14645 4.85355C1.95118 4.65829 1.95118 4.34171 2.14645 4.14645L4.14645 2.14645C4.34171 1.95118 4.65829 1.95118 4.85355 2.14645Z";
@@ -115,7 +111,6 @@ export class PrimaveraMiniCal {
   fixedWeeks: boolean;
   monthFormat: MonthFormat;
   month: Date; // first day of the month shown
-  collapsed: boolean; // only the header showing, with today's date, see setCollapsed()
   focusedDay: Date; // the grid's one tabbable day, which the arrow keys move
   markedDay: string | null = null; // day stamp
   selectedDay: string | null = null; // day stamp
@@ -129,8 +124,6 @@ export class PrimaveraMiniCal {
   private todayButton?: HTMLButtonElement;
   private prevButton?: HTMLButtonElement;
   private nextButton?: HTMLButtonElement;
-  private collapseButton?: HTMLButtonElement;
-  private grid?: HTMLDivElement;
   private viewport?: HTMLDivElement;
   private strip?: HTMLDivElement;
   private headCells: HTMLDivElement[] = [];
@@ -160,7 +153,6 @@ export class PrimaveraMiniCal {
     this.month = startOfMonth(options.month ?? now);
     // Today when its month is the one shown, else the month's first day
     this.focusedDay = sameMonth(now, this.month) ? startOfDay(now) : this.month;
-    this.collapsed = options.collapsed ?? false;
   }
 
   mount = (container: HTMLElement) => {
@@ -173,7 +165,6 @@ export class PrimaveraMiniCal {
     const root = document.createElement("div");
     root.id = this.id;
     root.className = `primavera-minical ${this.theme}`;
-    root.toggleAttribute("data-collapsed", this.collapsed);
     this.root = root;
 
     // Header
@@ -195,20 +186,14 @@ export class PrimaveraMiniCal {
     this.prevButton.addEventListener("click", () => this.page(-1));
     this.nextButton = button("minical-nav", icon(10, "0 0 10 10", CHEVRON_DOWN, true));
     this.nextButton.addEventListener("click", () => this.page(1));
-    // Minus to collapse, plus (in the same spot) to open back out
-    this.collapseButton = button("minical-nav minical-collapse", icon(10, "0 0 10 10", MINUS, true));
-    this.collapseButton.setAttribute("aria-controls", `${this.id}-grid`);
-    this.collapseButton.addEventListener("click", () => this.setCollapsed(!this.collapsed));
-    navGroup.append(this.prevButton, this.nextButton, this.collapseButton);
+    navGroup.append(this.prevButton, this.nextButton);
     header.append(labelGroup, navGroup);
 
     // Grid: a head row over a viewport that clips the strip of week rows
     const grid = document.createElement("div");
-    grid.id = `${this.id}-grid`;
     grid.className = "minical-grid";
     grid.setAttribute("role", "grid");
     grid.setAttribute("aria-labelledby", label.id);
-    this.grid = grid;
     const head = document.createElement("div");
     head.className = "minical-head";
     head.setAttribute("role", "row");
@@ -250,19 +235,6 @@ export class PrimaveraMiniCal {
   // Shows the month `date` falls in
   setMonth(date: Date) {
     this.showMonth(date);
-  }
-  // Collapses the calendar to its header alone, the label reading today's date, or opens it
-  // back out. The grid is only hidden: the month, marks and range carry on underneath, and
-  // opening out shows the month as it was left (or as the host has since set it).
-  setCollapsed(collapsed: boolean) {
-    if (collapsed === this.collapsed) return;
-    this.collapsed = collapsed;
-    this.root?.toggleAttribute("data-collapsed", collapsed);
-    this.renderLabels();
-    this.render();
-    this.root?.dispatchEvent(
-      new CustomEvent(COLLAPSE_CHANGE_EVENT, { detail: { collapsed }, bubbles: true }),
-    );
   }
   // Marks a day as related without selecting it (a ring), paging to its month if it isn't
   // the one shown. Null clears the mark and leaves the month where it is.
@@ -370,8 +342,6 @@ export class PrimaveraMiniCal {
     this.todayButton = undefined;
     this.prevButton = undefined;
     this.nextButton = undefined;
-    this.collapseButton = undefined;
-    this.grid = undefined;
     this.viewport = undefined;
     this.strip = undefined;
     this.headCells = [];
@@ -484,7 +454,6 @@ export class PrimaveraMiniCal {
   private canSlide() {
     return (
       this.rows.length > 0 &&
-      !this.collapsed && // nothing to see
       typeof this.strip?.animate === "function" &&
       document.visibilityState === "visible" &&
       !window.matchMedia("(prefers-reduced-motion: reduce)").matches
@@ -674,12 +643,6 @@ export class PrimaveraMiniCal {
     this.nextButton!.setAttribute("aria-label", this.labels.nextMonth);
     this.todayButton!.setAttribute("aria-label", this.labels.today);
     this.todayButton!.title = this.labels.today;
-    const toggle = this.collapseButton!;
-    const toggleLabel = this.collapsed ? this.labels.expand : this.labels.collapse;
-    toggle.setAttribute("aria-label", toggleLabel);
-    toggle.title = toggleLabel;
-    toggle.setAttribute("aria-expanded", String(!this.collapsed));
-    toggle.replaceChildren(icon(10, "0 0 10 10", this.collapsed ? PLUS : MINUS, true));
     this.headCells.forEach((th, i) => {
       // 4 Jan 1970 was a Sunday
       const { short, long } = getWeekdayLabels(
@@ -697,15 +660,8 @@ export class PrimaveraMiniCal {
     this.today = today;
     const focused = dayStamp(this.focusedDay);
     const { range, markedDay, selectedDay, previewDay, eventDays } = this;
-    // Collapsed, the label is all there is: today's date in place of the month
-    this.label!.textContent = this.collapsed
-      ? getDateLabel(now, this.monthFormat, this.locale)
-      : getMonthLabel(this.month, this.monthFormat, this.locale);
-    this.grid!.hidden = this.collapsed;
-    // Collapsed there is nothing to page: only the toggle is left
-    this.todayButton!.hidden = this.collapsed || sameMonth(this.month, now);
-    this.prevButton!.hidden = this.collapsed;
-    this.nextButton!.hidden = this.collapsed;
+    this.label!.textContent = getMonthLabel(this.month, this.monthFormat, this.locale);
+    this.todayButton!.hidden = sameMonth(this.month, now);
 
     // Every row in the strip, so the weeks sliding out keep their marks until they are gone
     for (const row of this.rows) {
