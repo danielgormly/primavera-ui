@@ -242,6 +242,89 @@ describe("days of the week", () => {
   });
 });
 
+describe("monthly occurrences", () => {
+  const monthly = (interval?: number, until?: Date) => ({
+    freq: "monthly" as const,
+    interval,
+    until,
+  });
+  const on = (date: Date, recurrence = monthly(), rest = {}) =>
+    setup({ start: date, end: new Date(date.valueOf() + 30 * 60_000), recurrence, ...rest });
+  const dates = (db: EventDB, from = at(1, 1), to = at(13, 1)) =>
+    db.getEvents(from, to).map((event) => event.series!.date);
+  const move = (db: EventDB, id: string, start: Date) => {
+    const event = db.get(id)!;
+    const end = new Date(start.valueOf() + event.end.valueOf() - event.start.valueOf());
+    const [moved] = wholeSeriesChanges(db, [
+      { id, source: event.source, series: event.series, patch: { start, end } },
+    ]);
+    db.update(moved.id, moved.patch);
+  };
+
+  test("on the start's day of the month, at its wall-clock time", () => {
+    const events = on(at(1, 15, 9)).getEvents(at(1, 1), at(13, 1));
+    expect(events.map((event) => event.start)).toEqual(
+      Array.from({ length: 12 }, (_, month) => at(month + 1, 15, 9)),
+    );
+  });
+  test("skips months without the day", () => {
+    const db = on(at(1, 31, 9));
+    expect(dates(db).map((date) => date.slice(5))).toEqual([
+      "01-31", "03-31", "05-31", "07-31", "08-31", "10-31", "12-31",
+    ]);
+    expect(dates(db, at(2, 1), at(3, 1))).toEqual([]);
+    for (const date of ["2027-02-28", "2027-02-31", "2027-03-03", "2026-12-31"]) {
+      expect(db.has(`s@${date}`)).toBe(false);
+    }
+    expect(db.has("s@2027-03-31")).toBe(true);
+  });
+  test("skipped months count towards the interval", () => {
+    expect(dates(on(at(1, 31, 9), monthly(2)))).toEqual([
+      "2027-01-31", "2027-03-31", "2027-05-31", "2027-07-31",
+    ]);
+  });
+  test("Feb 29 every 12 months falls on leap years", () => {
+    const db = on(new Date(2096, 1, 29, 9), monthly(12));
+    expect(dates(db, new Date(2096, 0, 1), new Date(2109, 0, 1))).toEqual([
+      "2096-02-29", "2104-02-29", "2108-02-29",
+    ]);
+  });
+  test("until is inclusive, and may be in a skipped month", () => {
+    expect(dates(on(at(1, 15, 9), monthly(1, at(3, 15))))).toHaveLength(3);
+    expect(dates(on(at(1, 15, 9), monthly(1, at(3, 14))))).toHaveLength(2);
+    const db = on(at(1, 31, 9), monthly(1, at(4, 30)));
+    expect(dates(db)).toEqual(["2027-01-31", "2027-03-31"]);
+    const changes: EventDBChange[] = [];
+    db.subscribe((change) => changes.push(change));
+    db.delete("s");
+    expect(changes[0].ranges[0][1]).toBe(at(3, 31, 9, 30).valueOf());
+  });
+  test("includes occurrences running on from the previous month", () => {
+    const db = on(at(1, 31), monthly(), { end: at(2, 3), allDay: true });
+    expect(dates(db, at(4, 2), at(4, 3))).toEqual(["2027-03-31"]);
+    expect(dates(db, at(4, 3), at(4, 4))).toEqual([]);
+  });
+  test("moving an occurrence moves the series to its new day", () => {
+    const db = on(at(1, 15, 9), monthly(1, at(4, 20)));
+    move(db, "s@2027-03-15", at(3, 20, 10));
+    expect(db.getEvents(at(1, 1), at(13, 1)).map((event) => event.start)).toEqual(
+      [1, 2, 3, 4].map((month) => at(month, 20, 10)),
+    );
+  });
+  test("moving into another month moves the series by months", () => {
+    const db = on(at(1, 28, 9), monthly(1, at(4, 28)));
+    move(db, "s@2027-02-28", at(3, 2, 9));
+    expect(dates(db)).toEqual(["2027-02-02", "2027-03-02", "2027-04-02", "2027-05-02"]);
+    move(db, "s@2027-03-02", at(2, 28, 9));
+    expect(dates(db)).toEqual(["2027-01-28", "2027-02-28", "2027-03-28", "2027-04-28"]);
+  });
+  test("moving to a day the first month lacks starts it at the next that has it", () => {
+    const db = on(at(2, 15, 9), monthly(1, at(6, 15)));
+    move(db, "s@2027-05-15", at(5, 31, 9));
+    expect(dates(db)).toEqual(["2027-03-31", "2027-05-31"]);
+  });
+});
+
 describe("EventDB with series", () => {
   test("resolves occurrence ids, only for days in the series", () => {
     const db = setup({ recurrence: { freq: "daily", until: at(3, 31) } });
@@ -292,7 +375,7 @@ describe("EventDB with series", () => {
   });
   test("rejects an unsupported rule without changing the event", () => {
     const db = setup();
-    const recurrence = { freq: "monthly" } as never;
+    const recurrence = { freq: "yearly" } as never;
     expect(() => db.update("s", { title: "x", recurrence })).toThrow(RangeError);
     expect(db.get("s")?.title).toBe("Standup");
   });

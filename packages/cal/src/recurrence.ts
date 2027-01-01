@@ -11,7 +11,7 @@ const WEEKDAYS = ["su", "mo", "tu", "we", "th", "fr", "sa"] as const;
 export type Weekday = (typeof WEEKDAYS)[number];
 
 interface RecurrenceBase {
-  // Repeats every `interval` days or weeks, counted from the series' start. Left out, 1.
+  // Repeats every `interval` days, weeks or months, counted from the series' start. Left out, 1.
   interval?: number;
   // Last local day an occurrence may start on (inclusive; its time of day is ignored).
   // Left out, the series never ends.
@@ -31,7 +31,12 @@ export interface WeeklyRecurrence extends RecurrenceBase {
   weekStart?: Weekday;
 }
 
-export type Recurrence = DailyRecurrence | WeeklyRecurrence;
+// On the day of the month of the series' start. Months without that day are skipped.
+export interface MonthlyRecurrence extends RecurrenceBase {
+  freq: "monthly";
+}
+
+export type Recurrence = DailyRecurrence | WeeklyRecurrence | MonthlyRecurrence;
 
 // Identifies an occurrence within its series
 export interface SeriesRef {
@@ -56,7 +61,7 @@ function shiftWeekday(day: Weekday, days: number) {
 export function copyRecurrence(recurrence?: Recurrence): Recurrence | undefined {
   if (!recurrence) return undefined;
   const { freq, interval = 1, until } = recurrence;
-  if (freq !== "daily" && freq !== "weekly") {
+  if (freq !== "daily" && freq !== "weekly" && freq !== "monthly") {
     throw new RangeError(`Unsupported recurrence freq: ${freq}`);
   }
   if (!Number.isSafeInteger(interval) || interval < 1) {
@@ -115,46 +120,76 @@ export function parseOccurrenceId(id: string): SeriesRef | undefined {
   return match ? { id: match[1], date: match[2] } : undefined;
 }
 
-// The days a series falls on, counted from its start: `offsets` (ascending), repeated every
-// `period` days. The first `skip` offsets are earlier in the week than the start.
+// The days a series falls on, counted from its start. Indexes are in order, from 0 for the
+// first occurrence.
 interface Pattern {
-  period: number;
-  offsets: number[];
-  skip: number;
+  // Undefined where the rule skips a month that lacks the day
+  dayAt(index: number): number | undefined;
+  // Index of the last occurrence on or before a day, never a skipped one. Negative if none.
+  indexUpTo(day: number): number;
+}
+
+// `offsets` (ascending), repeated every `period` days. The first `skip` offsets are earlier in
+// the week than the start.
+function dayPattern(period: number, offsets = [0], skip = 0): Pattern {
+  return {
+    dayAt(index) {
+      const slot = index + skip;
+      return Math.floor(slot / offsets.length) * period + offsets[slot % offsets.length];
+    },
+    indexUpTo(day) {
+      const periods = Math.floor((day - offsets[0]) / period);
+      const rest = day - periods * period;
+      const reached = offsets.filter((offset) => offset <= rest).length;
+      return periods * offsets.length + reached - 1 - skip;
+    },
+  };
+}
+
+// The start's day of the month, every `interval` months. Always worked out from the start, so
+// a short month doesn't change the ones after it.
+function monthPattern(start: Date, interval: number): Pattern {
+  const first = utcZeroDate(start);
+  const dayAt = (index: number) => {
+    const date = new Date(first);
+    date.setUTCMonth(date.getUTCMonth() + index * interval);
+    if (date.getUTCDate() !== first.getUTCDate()) return undefined; // ran into the next month
+    return Math.round((date.valueOf() - first.valueOf()) / oneDayMs);
+  };
+  return {
+    dayAt,
+    indexUpTo(day) {
+      const date = new Date(first.valueOf() + day * oneDayMs);
+      const months =
+        (date.getUTCFullYear() - first.getUTCFullYear()) * 12 +
+        date.getUTCMonth() -
+        first.getUTCMonth();
+      let index = Math.floor(months / interval);
+      while (index >= 0 && !((dayAt(index) ?? Infinity) <= day)) index--;
+      return index;
+    },
+  };
 }
 
 function patternOf({ start, recurrence }: CalendarEvent): Pattern {
   const interval = recurrence?.interval ?? 1;
-  if (recurrence?.freq !== "weekly") return { period: interval, offsets: [0], skip: 0 };
+  if (recurrence?.freq === "monthly") return monthPattern(start, interval);
+  if (recurrence?.freq !== "weekly") return dayPattern(interval);
   const period = interval * 7;
   const { byDay, weekStart = "mo" } = recurrence;
-  if (!byDay) return { period, offsets: [0], skip: 0 };
+  if (!byDay) return dayPattern(period);
   const first = WEEKDAYS.indexOf(weekStart);
   const startOffset = weekdayOffset(first, start.getDay());
   const offsets = byDay
     .map((day) => weekdayOffset(first, WEEKDAYS.indexOf(day)) - startOffset)
     .sort((a, b) => a - b);
-  return { period, offsets, skip: offsets.filter((offset) => offset < 0).length };
-}
-
-// Days from the series' start to its occurrence `index`
-function dayAt({ period, offsets, skip }: Pattern, index: number) {
-  const slot = index + skip;
-  return Math.floor(slot / offsets.length) * period + offsets[slot % offsets.length];
-}
-
-// Index of the last occurrence on or before a day counted from the start, negative if none
-function indexUpTo({ period, offsets, skip }: Pattern, day: number) {
-  const periods = Math.floor((day - offsets[0]) / period);
-  const rest = day - periods * period;
-  const reached = offsets.filter((offset) => offset <= rest).length;
-  return periods * offsets.length + reached - 1 - skip;
+  return dayPattern(period, offsets, offsets.filter((offset) => offset < 0).length);
 }
 
 // Index of the last occurrence: Infinity without `until`, negative if there are none
 function lastIndex(series: CalendarEvent, pattern: Pattern) {
   const until = series.recurrence?.until;
-  return until ? indexUpTo(pattern, daysBetween(series.start, until)) : Infinity;
+  return until ? pattern.indexUpTo(daysBetween(series.start, until)) : Infinity;
 }
 
 // Same wall-clock start as the series, `days` on
@@ -181,7 +216,7 @@ export function seriesEnd(series: CalendarEvent) {
   const pattern = patternOf(series);
   const last = lastIndex(series, pattern);
   if (last === Infinity) return Infinity;
-  return occurrenceSpan(series, last < 0 ? 0 : dayAt(pattern, last)).end.valueOf();
+  return occurrenceSpan(series, last < 0 ? 0 : pattern.dayAt(last)!).end.valueOf();
 }
 
 // Occurrences intersecting [from, to), in order. Costs the same however old the series is.
@@ -191,13 +226,14 @@ export function occurrencesBetween(series: CalendarEvent, from: Date, to: Date) 
   // Reach back far enough for occurrences that started earlier and run into the range
   const length = Math.max(0, daysBetween(series.start, series.end)) + 1;
   const reach = daysBetween(series.start, from) - length;
-  const first = Math.max(0, indexUpTo(pattern, reach - 1) + 1);
+  const first = Math.max(0, pattern.indexUpTo(reach - 1) + 1);
   const last = Math.min(
     lastIndex(series, pattern),
-    indexUpTo(pattern, daysBetween(series.start, to)),
+    pattern.indexUpTo(daysBetween(series.start, to)),
   );
   for (let index = first; index <= last; index++) {
-    const days = dayAt(pattern, index);
+    const days = pattern.dayAt(index);
+    if (days === undefined) continue;
     const { start, end } = occurrenceSpan(series, days);
     // Zero-length events still occupy their start
     if (start < to && Math.max(end.valueOf(), start.valueOf() + 1) > from.valueOf()) {
@@ -212,19 +248,19 @@ export function occurrenceOn(series: CalendarEvent, date: string) {
   const [year, month, day] = date.split("-").map(Number);
   const days = daysBetween(series.start, new Date(year, month - 1, day));
   const pattern = patternOf(series);
-  const index = indexUpTo(pattern, days);
+  const index = pattern.indexUpTo(days);
   if (!(index >= 0 && index <= lastIndex(series, pattern))) return undefined;
-  if (dayAt(pattern, index) !== days) return undefined;
+  if (pattern.dayAt(index) !== days) return undefined;
   const occurrence = occurrenceAt(series, days);
   return occurrence.series?.date === date ? occurrence : undefined; // e.g. not for Feb 31
 }
 
 export function firstOccurrence(series: CalendarEvent) {
   const pattern = patternOf(series);
-  return lastIndex(series, pattern) >= 0 ? occurrenceAt(series, dayAt(pattern, 0)) : undefined;
+  return lastIndex(series, pattern) >= 0 ? occurrenceAt(series, pattern.dayAt(0)!) : undefined;
 }
 
-// The same rule `days` later: every occurrence moves by exactly that much
+// The same daily or weekly rule `days` later: every occurrence moves by exactly that much
 function shiftRecurrence(recurrence: Recurrence, days: number): Recurrence {
   const next = { ...recurrence };
   if (next.until) next.until = addDays(next.until, days);
@@ -234,6 +270,36 @@ function shiftRecurrence(recurrence: Recurrence, days: number): Recurrence {
     next.weekStart = shiftWeekday(next.weekStart ?? "mo", days);
   }
   return copyRecurrence(next)!;
+}
+
+// A monthly series after one of its occurrences moved to another day. Months differ in length,
+// so it can't move by a number of days: it takes the new day of the month, and moves by as many
+// months as the occurrence did.
+function moveMonthly(series: CalendarEvent, from: Date, to: Date) {
+  const { interval = 1, until } = series.recurrence!;
+  const day = to.getDate();
+  const months = (to.getFullYear() - from.getFullYear()) * 12 + to.getMonth() - from.getMonth();
+  const inMonth = (date: Date, offset: number) => {
+    const moved = new Date(date);
+    moved.setFullYear(date.getFullYear(), date.getMonth() + offset, day);
+    return moved;
+  };
+  // The start has to have the new day, so pass over months that don't. `to` is in one that
+  // does, which ends the search.
+  let offset = months;
+  let start = inMonth(series.start, offset);
+  while (start.getDate() !== day) start = inMonth(series.start, (offset += interval));
+  const recurrence = { ...series.recurrence! };
+  if (until) {
+    // Ends in the month the last occurrence moved to
+    const pattern = patternOf(series);
+    const last = addDays(series.start, pattern.dayAt(lastIndex(series, pattern))!);
+    const year = last.getFullYear();
+    const month = last.getMonth() + months;
+    const monthLength = new Date(year, month + 1, 0).getDate();
+    recurrence.until = new Date(year, month, Math.min(day, monthLength));
+  }
+  return { start, recurrence };
 }
 
 // Applies an occurrence's new times to its whole series
@@ -248,8 +314,12 @@ function seriesPatch(
   const allDay = patch.allDay ?? series.allDay;
   const days = daysBetween(occurrence.start, from);
   const minutes = minutesOfDay(from) - minutesOfDay(occurrence.start);
-  const start = new Date(series.start);
-  if (days) start.setDate(start.getDate() + days);
+  const monthly =
+    days && series.recurrence?.freq === "monthly" && !("recurrence" in patch)
+      ? moveMonthly(series, occurrence.start, from)
+      : undefined;
+  const start = monthly?.start ?? new Date(series.start);
+  if (days && !monthly) start.setDate(start.getDate() + days);
   if (minutes) start.setMinutes(start.getMinutes() + minutes);
   const end = allDay
     ? addDays(start, daysBetween(from, to))
@@ -257,7 +327,7 @@ function seriesPatch(
   const next: CalendarEventPatch = { ...patch, start, end };
   // The days and end of the series move with it, so it keeps every occurrence
   if (days && series.recurrence && !("recurrence" in patch)) {
-    const recurrence = shiftRecurrence(series.recurrence, days);
+    const recurrence = monthly?.recurrence ?? shiftRecurrence(series.recurrence, days);
     if (!sameRecurrence(recurrence, series.recurrence)) next.recurrence = recurrence;
   }
   return next;

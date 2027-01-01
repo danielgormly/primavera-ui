@@ -109,7 +109,7 @@ db.upsert([
     done: true,
   },
   // Series: endless since last year, ending in 10 days, overnight, all-day, every 3 days,
-  // some days of the week, every other week
+  // some days of the week, every other week, monthly
   {
     id: "daily-1",
     title: "Morning pages",
@@ -172,6 +172,15 @@ db.upsert([
     allDay: false,
     color: pick("purple"),
     recurrence: { freq: "weekly", interval: 2, byDay: ["tu"] },
+  },
+  {
+    id: "monthly-1",
+    title: "Pay rent",
+    start: dayAt(1, 10),
+    end: dayAt(1, 10.5),
+    allDay: false,
+    color: pick("orange"),
+    recurrence: { freq: "monthly" },
   },
   // Long titles at a range of durations, to show how event text fits the lines available
   ...(
@@ -266,6 +275,10 @@ cal.container!.addEventListener(EVENT_CONTEXT_MENU_EVENT, (e) => {
           {
             label: "Repeat weekly",
             run: () => db.update(id, { recurrence: { freq: "weekly" } }),
+          },
+          {
+            label: "Repeat monthly",
+            run: () => db.update(id, { recurrence: { freq: "monthly" } }),
           },
           {
             label: "Repeat on weekdays",
