@@ -5,6 +5,7 @@ export {
   type CalendarEventPatch,
 } from "./model";
 export {
+  skipOccurrences,
   wholeSeriesChanges,
   type MonthDay,
   type Recurrence,

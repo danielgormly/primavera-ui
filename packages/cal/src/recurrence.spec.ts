@@ -6,10 +6,13 @@ import { EventSelection } from "./events/selection";
 import type { PrimaveraCal } from "./cal";
 import type { CalendarEventConstructorProps } from "./model";
 import {
+  firstOccurrence,
   type MonthDay,
   type MonthlyRecurrence,
   type Weekday,
   type WeeklyRecurrence,
+  type Recurrence,
+  skipOccurrences,
   wholeSeriesChanges,
   type YearlyRecurrence,
 } from "./recurrence";
@@ -477,6 +480,90 @@ describe("by weekday", () => {
   });
 });
 
+describe("skipped dates", () => {
+  const on = (start: Date, recurrence: Recurrence) =>
+    setup({ start, end: new Date(start.valueOf() + 30 * 60_000), recurrence });
+  const dates = (db: EventDB, to = at(13, 1)) =>
+    db.getEvents(at(1, 1), to).map((event) => event.series!.date);
+  const move = (db: EventDB, id: string, start: Date) => {
+    const { source, series } = db.get(id)!;
+    const patch = { start, end: new Date(start.valueOf() + 30 * 60_000) };
+    const [moved] = wholeSeriesChanges(db, [{ id, source, series, patch }]);
+    db.update(moved.id, moved.patch);
+  };
+  const skip = (db: EventDB, ...list: string[]) => {
+    const refs = list.map((id) => db.get(id)!);
+    const changes = skipOccurrences(db, refs);
+    for (const { id, patch } of changes) db.update(id, patch);
+    return changes;
+  };
+
+  test("have no occurrence, and count towards the interval", () => {
+    const db = on(at(1, 1, 9), { freq: "daily", interval: 2, until: at(1, 9), except: ["2027-01-03"] });
+    expect(dates(db)).toEqual(["2027-01-01", "2027-01-05", "2027-01-07", "2027-01-09"]);
+    expect(db.has("s@2027-01-03")).toBe(false);
+    expect(db.has("s@2027-01-05")).toBe(true);
+  });
+  test("may be the first, last or all of a series", () => {
+    const until = at(1, 3);
+    const some = on(at(1, 1, 9), { freq: "daily", until, except: ["2027-01-01", "2027-01-03"] });
+    expect(dates(some)).toEqual(["2027-01-02"]);
+    expect(firstOccurrence(some.get("s")!)?.id).toBe("s@2027-01-02");
+    const all = on(at(1, 1, 9), { freq: "daily", until: at(1, 1), except: ["2027-01-01"] });
+    expect(dates(all)).toEqual([]);
+    expect(firstOccurrence(all.get("s")!)).toBeUndefined();
+    expect(all.has("s")).toBe(true);
+  });
+  test("are normalised and checked", () => {
+    const except = ["2027-01-09", "2027-01-03", "2027-01-09"];
+    const db = on(at(1, 1, 9), { freq: "daily", except });
+    except.push("2027-01-02"); // not aliased
+    expect(db.get("s")?.recurrence?.except).toEqual(["2027-01-03", "2027-01-09"]);
+    const same = ["2027-01-03", "2027-01-09"];
+    expect(db.update("s", { recurrence: { freq: "daily", except: same } })).toBe(false);
+    expect(db.update("s", { recurrence: { freq: "daily", except: [] } })).toBe(true);
+    expect(db.get("s")?.recurrence).toEqual({ freq: "daily" });
+    for (const date of ["2027-02-30", "2027-1-3", "2027-01-03T09:00", ""]) {
+      expect(() => db.update("s", { recurrence: { freq: "daily", except: [date] } })).toThrow(
+        RangeError,
+      );
+    }
+  });
+  test("skipOccurrences gives one change per series, adding to those skipped", () => {
+    const db = on(at(1, 1, 9), { freq: "daily", until: at(1, 5), except: ["2027-01-02"] });
+    db.upsert({ id: "p", start: at(1, 1), end: at(1, 2), allDay: true, color: "red" });
+    expect(skip(db, "s@2027-01-04", "p", "s@2027-01-03")).toHaveLength(1);
+    expect(db.get("s")?.recurrence?.except).toEqual(["2027-01-02", "2027-01-03", "2027-01-04"]);
+    expect(ids(db.getEvents(at(1, 1), at(2, 1)))).toEqual(["p", "s@2027-01-01", "s@2027-01-05"]);
+  });
+  test("move by days with a daily or weekly series, and stay when only the time changes", () => {
+    const db = on(at(1, 4, 9), { freq: "weekly", byDay: ["mo", "we"], until: at(1, 20) });
+    skip(db, "s@2027-01-11");
+    move(db, "s@2027-01-06", at(1, 6, 15));
+    expect(dates(db)).toEqual(["2027-01-04", "2027-01-06", "2027-01-13", "2027-01-18", "2027-01-20"]);
+    move(db, "s@2027-01-06", at(1, 7, 15));
+    expect(dates(db)).toEqual(["2027-01-05", "2027-01-07", "2027-01-14", "2027-01-19", "2027-01-21"]);
+  });
+  test("move by month with a monthly series", () => {
+    const db = on(at(1, 15, 9), { freq: "monthly", until: at(5, 15) });
+    skip(db, "s@2027-03-15");
+    move(db, "s@2027-02-15", at(3, 2, 9));
+    expect(dates(db)).toEqual(["2027-02-02", "2027-03-02", "2027-05-02", "2027-06-02"]);
+    const nth = on(at(1, 12, 9), { freq: "monthly", by: "weekday", until: at(4, 13) });
+    skip(nth, "s@2027-03-09");
+    move(nth, "s@2027-02-09", at(2, 18, 9));
+    expect(dates(nth)).toEqual(["2027-01-21", "2027-02-18", "2027-04-15"]);
+  });
+  test("moving by month drops dates that skipped nothing, or have no new day", () => {
+    const db = on(at(1, 15, 9), {
+      freq: "monthly", until: at(5, 15), except: ["2027-02-15", "2027-03-10"],
+    });
+    move(db, "s@2027-01-15", at(1, 31, 9));
+    expect(db.get("s")?.recurrence?.except).toBeUndefined();
+    expect(dates(db)).toEqual(["2027-01-31", "2027-03-31", "2027-05-31"]);
+  });
+});
+
 describe("EventDB with series", () => {
   test("resolves occurrence ids, only for days in the series", () => {
     const db = setup({ recurrence: { freq: "daily", until: at(3, 31) } });
@@ -593,6 +680,12 @@ describe("selection", () => {
     expect([...selection.ids]).toEqual(["s@2027-01-02", "unknown"]);
     db.delete("s");
     expect([...selection.ids]).toEqual(["unknown"]);
+  });
+  test("drops an occurrence that is skipped", () => {
+    const db = setup();
+    const selection = select(db, ["s@2027-01-02", "s@2027-01-03"]);
+    db.update("s", { recurrence: { freq: "daily", except: ["2027-01-02"] } });
+    expect([...selection.ids]).toEqual(["s@2027-01-03"]);
   });
   test("follows an event that becomes a series", () => {
     const db = setup({ recurrence: undefined });

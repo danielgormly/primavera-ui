@@ -99,6 +99,18 @@ cal.container.addEventListener(EVENT_DELETE_INTENT, (e) => {
 });
 ```
 
+To delete only the chosen occurrences instead, skip their dates. They are kept in `recurrence.except`, e.g. `["2027-01-18"]`, like iCalendar's `EXDATE`:
+
+```js
+import { skipOccurrences } from "@primavera-ui/cal";
+
+const { events } = e.detail; // of the delete intent
+db.batch(() => {
+  skipOccurrences(db, events).forEach(({ id, patch }) => db.update(id, patch));
+  db.delete(events.filter((ref) => !ref.series).map((ref) => ref.id));
+});
+```
+
 Editing a single occurrence isn't supported yet.
 
 ## Copy and paste

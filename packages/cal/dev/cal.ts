@@ -12,6 +12,7 @@ import {
   EVENT_CONTEXT_MENU_EVENT,
   CONTEXT_MENU_EVENT,
   EVENT_PASTE_INTENT,
+  skipOccurrences,
   wholeSeriesChanges,
 } from "../src";
 import type {
@@ -296,6 +297,11 @@ cal.container!.addEventListener(EVENT_CONTEXT_MENU_EVENT, (e) => {
     { label: `Delete${label}`, run: deleteSelected },
     ...(series
       ? [
+          {
+            label: "Delete only this one",
+            run: () =>
+              skipOccurrences(db, [{ series }]).forEach(({ id, patch }) => db.update(id, patch)),
+          },
           {
             label: "Stop repeating after this",
             run: () =>

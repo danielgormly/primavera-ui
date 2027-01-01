@@ -237,12 +237,12 @@ makes it a regular event. A task is placed like any other event: timed, or all-d
 An event with `recurrence` is a **series**. There are four rules, and any other `freq` throws
 a `RangeError`:
 
-- `{ freq: "daily", interval?, until? }`: every `interval` days.
-- `{ freq: "weekly", interval?, byDay?, weekStart?, until? }`: on the days of the week in
+- `{ freq: "daily", interval?, until?, except? }`: every `interval` days.
+- `{ freq: "weekly", interval?, byDay?, weekStart?, until?, except? }`: on the days of the week in
   `byDay`, every `interval` weeks.
-- `{ freq: "monthly", interval?, by?, until? }`: on the day of the month of `start`, every
+- `{ freq: "monthly", interval?, by?, until?, except? }`: on the day of the month of `start`, every
   `interval` months.
-- `{ freq: "yearly", interval?, by?, until? }`: on the date of `start`, every `interval` years.
+- `{ freq: "yearly", interval?, by?, until?, except? }`: on the date of `start`, every `interval` years.
 
 In detail:
 
@@ -279,6 +279,11 @@ In detail:
   ignored, and it needn't be a day the series falls on. An occurrence starting that
   day runs to its full length. Without `until` the series never ends; with one before `start`
   it has no occurrences.
+- `except` lists local dates (`"2027-01-18"`) the series skips, as iCalendar's `EXDATE`. Skipped
+  dates still count towards `interval`, and skipping the first or last leaves `start` and `until`
+  alone. Dates the series doesn't fall on have no effect. Anything that isn't a real date in
+  that form throws a `RangeError`. It is stored sorted, without duplicates, and an empty list as
+  left out. A series with every date skipped stays in the db with no occurrences.
 - Days and times are local to this device, like every event. An adapter for a series kept in
   another zone can't yet express an occurrence whose local time shifts with that zone's DST.
 - Making a series a regular event again is a full `upsert` without `recurrence`, as with `done`.
@@ -322,5 +327,11 @@ In detail:
 - With `by`, such a move takes the weekday and place in the month of the day it was dropped on:
   from the second Tuesday to the third Thursday makes it every third Thursday. `"lastWeekday"`
   is kept if dropped in the last 7 days of a month, and otherwise becomes `"weekday"`.
-- There are no exceptions yet, so one occurrence can't be edited or deleted alone. That
-  includes tasks: `done` belongs to the series, so ticking one occurrence ticks them all.
+- `skipOccurrences(db, refs)` turns refs with a `series`, such as a delete intent's `events`, into
+  changes to stored events that add those dates to `except`, for deleting **only those
+  occurrences**. It gives one change per series, and ignores refs without a `series`.
+- Skipped dates move with the series in `wholeSeriesChanges`, by days or by month like the
+  occurrences they stand for, so a deleted occurrence stays deleted. Changing only the time of
+  day leaves them as they are.
+- One occurrence can't be edited alone yet, only skipped. That includes tasks: `done` belongs to
+  the series, so ticking one occurrence ticks them all.
