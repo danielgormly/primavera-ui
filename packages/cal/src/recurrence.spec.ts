@@ -325,6 +325,48 @@ describe("monthly occurrences", () => {
   });
 });
 
+describe("yearly occurrences", () => {
+  const yearly = (start: Date, interval?: number, until?: Date) =>
+    setup({
+      start,
+      end: addDays(start, 1),
+      allDay: true,
+      recurrence: { freq: "yearly", interval, until },
+    });
+  const dates = (db: EventDB, to = 2037) =>
+    db.getEvents(at(1, 1), new Date(to, 0, 1)).map((event) => event.series!.date);
+  const move = (db: EventDB, id: string, start: Date) => {
+    const { source, series } = db.get(id)!;
+    const patch = { start, end: addDays(start, 1) };
+    const [moved] = wholeSeriesChanges(db, [{ id, source, series, patch }]);
+    db.update(moved.id, moved.patch);
+  };
+
+  test("on the start's date, across leap years", () => {
+    expect(dates(yearly(at(3, 1)), 2030)).toEqual(["2027-03-01", "2028-03-01", "2029-03-01"]);
+    expect(dates(yearly(at(3, 1), 4))).toEqual(["2027-03-01", "2031-03-01", "2035-03-01"]);
+  });
+  test("until is inclusive", () => {
+    expect(dates(yearly(at(3, 1), 1, new Date(2028, 2, 1)))).toHaveLength(2);
+    expect(dates(yearly(at(3, 1), 1, new Date(2028, 1, 29)))).toHaveLength(1);
+  });
+  test("Feb 29 falls on leap years only", () => {
+    expect(dates(yearly(new Date(2028, 1, 29)))).toEqual(["2028-02-29", "2032-02-29", "2036-02-29"]);
+  });
+  test("moving an occurrence moves the series to its new date", () => {
+    const db = yearly(at(2, 28), 1, new Date(2029, 1, 28));
+    move(db, "s@2028-02-28", new Date(2028, 2, 2)); // 3 days on, but 2 in other years
+    expect(dates(db)).toEqual(["2027-03-02", "2028-03-02", "2029-03-02"]);
+    move(db, "s@2028-03-02", new Date(2028, 1, 29));
+    expect(dates(db)).toEqual(["2028-02-29"]);
+  });
+  test("moving across new year", () => {
+    const db = yearly(at(12, 31), 1, new Date(2028, 11, 31));
+    move(db, "s@2027-12-31", new Date(2028, 0, 1));
+    expect(dates(db)).toEqual(["2028-01-01", "2029-01-01"]);
+  });
+});
+
 describe("EventDB with series", () => {
   test("resolves occurrence ids, only for days in the series", () => {
     const db = setup({ recurrence: { freq: "daily", until: at(3, 31) } });
@@ -375,7 +417,7 @@ describe("EventDB with series", () => {
   });
   test("rejects an unsupported rule without changing the event", () => {
     const db = setup();
-    const recurrence = { freq: "yearly" } as never;
+    const recurrence = { freq: "hourly" } as never;
     expect(() => db.update("s", { title: "x", recurrence })).toThrow(RangeError);
     expect(db.get("s")?.title).toBe("Standup");
   });

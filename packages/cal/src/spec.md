@@ -215,7 +215,7 @@ makes it a regular event. A task is placed like any other event: timed, or all-d
 
 ## Repeating events
 
-An event with `recurrence` is a **series**. There are three rules, and any other `freq` throws
+An event with `recurrence` is a **series**. There are four rules, and any other `freq` throws
 a `RangeError`:
 
 - `{ freq: "daily", interval?, until? }`: every `interval` days.
@@ -223,20 +223,22 @@ a `RangeError`:
   `byDay`, every `interval` weeks.
 - `{ freq: "monthly", interval?, until? }`: on the day of the month of `start`, every
   `interval` months.
+- `{ freq: "yearly", interval?, until? }`: on the date of `start`, every `interval` years.
 
 In detail:
 
 - Occurrences start at the wall-clock time of the series' `start`, across DST. Timed
   occurrences keep their elapsed duration, all-day ones their number of days.
 - `interval` is a positive whole number, 1 when left out, as in an iCalendar `RRULE`. Anything
-  else throws a `RangeError`. Days, weeks and months are counted from `start`, straight through
-  month and year ends. An interval of 1 is stored as left out.
+  else throws a `RangeError`. Days, weeks, months and years are counted from `start`,
+  straight through month and year ends. An interval of 1 is stored as left out.
 - `byDay` lists weekdays by their iCalendar codes in lower case, `"mo"` to `"su"`, in any
   order. Left out, it is the weekday of `start`. An empty list, an unknown day, or `byDay` on
-  a daily or monthly rule throws a `RangeError`.
+  any other rule throws a `RangeError`.
 - A monthly rule skips months without its day, as an `RRULE` does: one starting on January 31
   has no occurrence in February or April. It doesn't fall back to the last day of the month.
-  Skipped months still count towards `interval`.
+  Skipped months still count towards `interval`. Likewise, a yearly rule starting on February
+  29 only falls on leap years.
 - The first occurrence is on the first day on or after `start` that the rule falls on. So if
   `start` isn't on one of the `byDay` days, there is no occurrence on `start` itself.
 - `weekStart` is the first day of the week, `"mo"` when left out (iCalendar's `WKST`). With an
@@ -281,10 +283,10 @@ In detail:
   of a Monday and Wednesday series to Tuesday makes it Tuesday and Thursday. A resize gives every occurrence the new
   length. If several occurrences of one series changed together, the first decides. Changes to
   other events pass through.
-- Months differ in length, so moving a **monthly** series to another day works by month
-  instead: it takes the day of the month the occurrence was dropped on, and moves by as many
+- Months differ in length, so moving a **monthly** or **yearly** series to another day works by
+  month instead: it takes the day of the month the occurrence was dropped on, and moves by as many
   months as the occurrence did. `until` becomes that day in the month its last occurrence
   moved to, or the end of the month if it lacks the day. If the first month lacks the day, the
-  series starts at its next month that has it.
+  series starts at its next occurrence that has it.
 - There are no exceptions yet, so one occurrence can't be edited or deleted alone. That
   includes tasks: `done` belongs to the series, so ticking one occurrence ticks them all.

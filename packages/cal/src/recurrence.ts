@@ -11,7 +11,7 @@ const WEEKDAYS = ["su", "mo", "tu", "we", "th", "fr", "sa"] as const;
 export type Weekday = (typeof WEEKDAYS)[number];
 
 interface RecurrenceBase {
-  // Repeats every `interval` days, weeks or months, counted from the series' start. Left out, 1.
+  // Repeats every `interval` days, weeks, months or years, counted from the series' start. Left out, 1.
   interval?: number;
   // Last local day an occurrence may start on (inclusive; its time of day is ignored).
   // Left out, the series never ends.
@@ -36,7 +36,18 @@ export interface MonthlyRecurrence extends RecurrenceBase {
   freq: "monthly";
 }
 
-export type Recurrence = DailyRecurrence | WeeklyRecurrence | MonthlyRecurrence;
+// On the date of the series' start. One on February 29 only falls on leap years.
+export interface YearlyRecurrence extends RecurrenceBase {
+  freq: "yearly";
+}
+
+export type Recurrence =
+  | DailyRecurrence
+  | WeeklyRecurrence
+  | MonthlyRecurrence
+  | YearlyRecurrence;
+
+const FREQS: Recurrence["freq"][] = ["daily", "weekly", "monthly", "yearly"];
 
 // Identifies an occurrence within its series
 export interface SeriesRef {
@@ -61,7 +72,7 @@ function shiftWeekday(day: Weekday, days: number) {
 export function copyRecurrence(recurrence?: Recurrence): Recurrence | undefined {
   if (!recurrence) return undefined;
   const { freq, interval = 1, until } = recurrence;
-  if (freq !== "daily" && freq !== "weekly" && freq !== "monthly") {
+  if (!FREQS.includes(freq)) {
     throw new RangeError(`Unsupported recurrence freq: ${freq}`);
   }
   if (!Number.isSafeInteger(interval) || interval < 1) {
@@ -171,9 +182,16 @@ function monthPattern(start: Date, interval: number): Pattern {
   };
 }
 
+// Months between occurrences of a monthly or yearly rule, undefined for the others
+function monthInterval({ freq, interval = 1 }: Recurrence) {
+  if (freq === "monthly") return interval;
+  return freq === "yearly" ? interval * 12 : undefined;
+}
+
 function patternOf({ start, recurrence }: CalendarEvent): Pattern {
   const interval = recurrence?.interval ?? 1;
-  if (recurrence?.freq === "monthly") return monthPattern(start, interval);
+  const months = recurrence && monthInterval(recurrence);
+  if (months) return monthPattern(start, months);
   if (recurrence?.freq !== "weekly") return dayPattern(interval);
   const period = interval * 7;
   const { byDay, weekStart = "mo" } = recurrence;
@@ -272,11 +290,11 @@ function shiftRecurrence(recurrence: Recurrence, days: number): Recurrence {
   return copyRecurrence(next)!;
 }
 
-// A monthly series after one of its occurrences moved to another day. Months differ in length,
+// A monthly or yearly series after one of its occurrences moved to another day. Months differ in length,
 // so it can't move by a number of days: it takes the new day of the month, and moves by as many
 // months as the occurrence did.
-function moveMonthly(series: CalendarEvent, from: Date, to: Date) {
-  const { interval = 1, until } = series.recurrence!;
+function moveByMonths(series: CalendarEvent, interval: number, from: Date, to: Date) {
+  const { until } = series.recurrence!;
   const day = to.getDate();
   const months = (to.getFullYear() - from.getFullYear()) * 12 + to.getMonth() - from.getMonth();
   const inMonth = (date: Date, offset: number) => {
@@ -314,12 +332,13 @@ function seriesPatch(
   const allDay = patch.allDay ?? series.allDay;
   const days = daysBetween(occurrence.start, from);
   const minutes = minutesOfDay(from) - minutesOfDay(occurrence.start);
-  const monthly =
-    days && series.recurrence?.freq === "monthly" && !("recurrence" in patch)
-      ? moveMonthly(series, occurrence.start, from)
+  const interval = series.recurrence && monthInterval(series.recurrence);
+  const byMonths =
+    days && interval && !("recurrence" in patch)
+      ? moveByMonths(series, interval, occurrence.start, from)
       : undefined;
-  const start = monthly?.start ?? new Date(series.start);
-  if (days && !monthly) start.setDate(start.getDate() + days);
+  const start = byMonths?.start ?? new Date(series.start);
+  if (days && !byMonths) start.setDate(start.getDate() + days);
   if (minutes) start.setMinutes(start.getMinutes() + minutes);
   const end = allDay
     ? addDays(start, daysBetween(from, to))
@@ -327,7 +346,7 @@ function seriesPatch(
   const next: CalendarEventPatch = { ...patch, start, end };
   // The days and end of the series move with it, so it keeps every occurrence
   if (days && series.recurrence && !("recurrence" in patch)) {
-    const recurrence = monthly?.recurrence ?? shiftRecurrence(series.recurrence, days);
+    const recurrence = byMonths?.recurrence ?? shiftRecurrence(series.recurrence, days);
     if (!sameRecurrence(recurrence, series.recurrence)) next.recurrence = recurrence;
   }
   return next;
