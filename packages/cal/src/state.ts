@@ -6,12 +6,15 @@ import {
 import {
   checkSeriesStart,
   copyRecurrence,
+  copySeriesRef,
   occurrenceOn,
   occurrencesBetween,
+  occurrenceId,
   parseOccurrenceId,
   type Recurrence,
   sameRecurrence,
   seriesEnd,
+  type SeriesRef,
 } from "./recurrence";
 import IntervalTree from "@flatten-js/interval-tree";
 
@@ -37,10 +40,15 @@ const FIELDS = [
   "color",
   "done",
   "recurrence",
+  "series",
 ] as const;
 
 function same(field: (typeof FIELDS)[number], a: unknown, b: unknown) {
   if (field === "recurrence") return sameRecurrence(a as Recurrence, b as Recurrence);
+  if (field === "series") {
+    const [x, y] = [a, b] as (SeriesRef | undefined)[];
+    return x?.id === y?.id && x?.date === y?.date;
+  }
   if (a instanceof Date && b instanceof Date) return a.valueOf() === b.valueOf();
   return a === b;
 }
@@ -61,13 +69,17 @@ function spanOf(event: CalendarEvent): Range {
 // engine, a Google Calendar adapter) can replay its state into the db freely.
 // Events are owned by the db: change them via update/upsert, not by mutating in place.
 // A series is one stored event, indexed by its whole span. Its occurrences are derived when
-// read, and can't be written: update/delete ignore their ids.
+// read, and can't be written: update/delete ignore their ids. A changed occurrence is a stored
+// event with `series`, which replaces the derived one. It is hidden while its series isn't
+// stored or doesn't fall on its date, so the two can be written in any order.
 export class EventDB {
   idMap = new Map<string, CalendarEvent>();
   tree = new IntervalTree<string>();
   ready = false; // Currently manually controlled
   // Tree key per id, so re-indexing never depends on the event's current fields
   private indexed = new Map<string, Range>();
+  // Ids of stored changed occurrences by series id
+  private changed = new Map<string, Set<string>>();
   private listeners = new Set<EventDBListener>();
   private batchDepth = 0;
   private pending: {
@@ -82,13 +94,17 @@ export class EventDB {
   // A stored event (for a series, the series itself), or an occurrence by its id
   get(id: string): CalendarEvent | undefined {
     const event = this.idMap.get(id);
-    if (event) return event;
+    if (event) return this.hidden(event) ? undefined : event;
     const ref = parseOccurrenceId(id);
     const series = ref && this.idMap.get(ref.id);
     return series?.recurrence ? occurrenceOn(series, ref!.date) : undefined;
   }
   has(id: string) {
     return this.get(id) !== undefined;
+  }
+  // The stored changed occurrences of a series by date, including hidden ones
+  changedOccurrences(seriesId: string): CalendarEvent[] {
+    return [...(this.changed.get(seriesId) ?? [])].sort().map((id) => this.idMap.get(id)!);
   }
   // Notified after each mutation, or once at the end of a batch. Returns unsubscribe.
   subscribe(listener: EventDBListener) {
@@ -124,23 +140,26 @@ export class EventDB {
   update(id: string, patch: CalendarEventPatch) {
     const event = this.idMap.get(id);
     if (!event) return false;
+    if (patch.series && !same("series", event.series, patch.series)) {
+      this.redate(event, patch);
+      return true;
+    }
     let changed = false;
     this.batch(() => {
       changed = this.applyPatch(event, patch, false);
     });
     return changed;
   }
-  // Deleting unknown ids is a no-op
+  // Deleting unknown ids is a no-op. Deleting a series also deletes its changed occurrences;
+  // deleting one of those brings back the occurrence it replaced.
   delete(ids: string | string[]) {
     const list = Array.isArray(ids) ? ids : [ids];
     this.batch(() => {
       for (const id of list) {
         const event = this.idMap.get(id);
         if (!event) continue;
-        const span = spanOf(event);
-        this.unindex(id);
-        this.idMap.delete(id);
-        this.record(span, id, true);
+        for (const { id } of this.changedOccurrences(event.id)) this.remove(id);
+        this.remove(id);
       }
     });
   }
@@ -160,10 +179,12 @@ export class EventDB {
     let recurring = false;
     ids.forEach((id) => {
       const event = this.idMap.get(id);
-      if (!event) return;
+      if (!event || this.hidden(event)) return;
       if (event.recurrence) {
         recurring = true;
-        arr.push(...occurrencesBetween(event, startDate, endDate));
+        for (const occurrence of occurrencesBetween(event, startDate, endDate)) {
+          if (!this.idMap.has(occurrence.id)) arr.push(occurrence);
+        }
       } else arr.push(event);
     });
     // The tree orders a series by its first occurrence, but layout needs chronological order
@@ -174,15 +195,66 @@ export class EventDB {
     }
     return arr;
   }
+  // The occurrence a changed one replaces, if its series has it
+  private replaced({ series: ref }: CalendarEvent) {
+    const series = ref && this.idMap.get(ref.id);
+    return series?.recurrence ? occurrenceOn(series, ref!.date) : undefined;
+  }
+  private hidden(event: CalendarEvent) {
+    return !!event.series && !this.replaced(event);
+  }
+  private remove(id: string) {
+    const event = this.idMap.get(id);
+    if (!event) return;
+    this.recordEvent(event, true);
+    this.unindex(id);
+    this.unlink(event);
+    this.idMap.delete(id);
+  }
+  private link({ id, series }: CalendarEvent) {
+    if (!series) return;
+    const ids = this.changed.get(series.id);
+    if (ids) ids.add(id);
+    else this.changed.set(series.id, new Set([id]));
+  }
+  private unlink({ id, series }: CalendarEvent) {
+    const ids = series && this.changed.get(series.id);
+    if (ids?.delete(id) && !ids.size) this.changed.delete(series!.id);
+  }
+  // Moves a changed occurrence to another date of its series, along with the rest of a patch
+  private redate(event: CalendarEvent, patch: CalendarEventPatch) {
+    const ref = patch.series!;
+    if (event.series?.id !== ref.id) {
+      throw new RangeError("Only a changed occurrence can get another series date");
+    }
+    const id = occurrenceId(ref);
+    const series = copySeriesRef({ id, series: ref, recurrence: patch.recurrence });
+    const next: CalendarEvent = Object.assign(
+      Object.create(Object.getPrototypeOf(event)),
+      event,
+      { id, series },
+    );
+    this.batch(() => {
+      this.remove(event.id);
+      this.remove(id);
+      this.insert(next);
+      this.applyPatch(next, { ...patch, series }, false);
+    });
+  }
+  private insert(event: CalendarEvent) {
+    this.idMap.set(event.id, event);
+    this.index(event);
+    this.link(event);
+    this.recordEvent(event);
+  }
   private upsertOne(props: CalendarEventConstructorProps | CalendarEvent) {
-    const existing =
-      props.id !== undefined ? this.idMap.get(props.id) : undefined;
+    // A changed occurrence may leave out its id, which follows from its series
+    const id = props.id || (props.series && occurrenceId(props.series));
+    const existing = id ? this.idMap.get(id) : undefined;
     if (!existing) {
       const event =
         props instanceof CalendarEvent ? props : new CalendarEvent(props);
-      this.idMap.set(event.id, event);
-      this.index(event);
-      this.record(spanOf(event), event.id, false);
+      this.insert(event);
       return;
     }
     // Normalise through the constructor so omitted fields get their defaults
@@ -203,18 +275,28 @@ export class EventDB {
     // These throw before anything changes
     const recurrence = copyRecurrence(patch.recurrence);
     checkSeriesStart(recurrence ?? (full ? undefined : event.recurrence), patch.start ?? event.start);
+    const series = copySeriesRef({
+      id: event.id,
+      series: patch.series ?? (full ? undefined : event.series),
+      recurrence,
+    });
     const before = spanOf(event);
     let changed = false;
     let moved = false;
     for (const field of FIELDS) {
       if (!(field in patch)) continue;
-      let value = field === "recurrence" ? recurrence : patch[field];
+      let value: unknown = patch[field];
+      if (field === "recurrence") value = recurrence;
+      if (field === "series") value = series;
       if (value === undefined && !full) continue;
       if (same(field, event[field], value)) continue;
       if (value instanceof Date) value = new Date(value); // don't alias the caller's Date
+      if (field === "series") this.unlink(event);
       (event as unknown as Record<string, unknown>)[field] = value;
+      if (field === "series") this.link(event);
       changed = true;
       if (field === "start" || field === "end" || field === "recurrence") moved = true;
+      if (field === "series") moved = true; // may show or hide it
       // All-day and timed occurrences of a series end at different moments across DST
       if (field === "allDay" && event.recurrence) moved = true;
     }
@@ -224,7 +306,7 @@ export class EventDB {
       this.index(event);
     }
     this.record(before, event.id, false);
-    if (moved) this.record(spanOf(event), event.id, false);
+    if (moved) this.recordEvent(event);
     return true;
   }
   private index(event: CalendarEvent) {
@@ -240,6 +322,15 @@ export class EventDB {
     if (!range) return;
     this.tree.remove(range, id);
     this.indexed.delete(id);
+  }
+  // Records an event's span, and those of the events it may show or hide
+  private recordEvent(event: CalendarEvent, deleted = false) {
+    this.record(spanOf(event), event.id, deleted);
+    const replaced = this.replaced(event);
+    if (replaced) this.pending!.ranges.push(spanOf(replaced));
+    for (const id of this.changed.get(event.id) ?? []) {
+      this.pending!.ranges.push(spanOf(this.idMap.get(id)!));
+    }
   }
   private record(range: Range, id: string, deleted: boolean) {
     if (!this.pending) {

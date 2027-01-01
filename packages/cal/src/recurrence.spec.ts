@@ -12,6 +12,8 @@ import {
   type Weekday,
   type WeeklyRecurrence,
   type Recurrence,
+  changeOccurrences,
+  type SeriesRef,
   skipOccurrences,
   wholeSeriesChanges,
   type YearlyRecurrence,
@@ -564,6 +566,156 @@ describe("skipped dates", () => {
   });
 });
 
+describe("changed occurrences", () => {
+  const ref = (date: string): SeriesRef => ({ id: "s", date });
+  const late = (d: number, hour = 11): CalendarEventConstructorProps => ({
+    series: ref(`2027-01-0${d}`),
+    title: "Late",
+    start: at(1, d, hour),
+    end: at(1, d, hour + 1),
+    allDay: false,
+    color: "blue",
+  });
+  const week = (db: EventDB) =>
+    db.getEvents(at(1, 1), at(1, 8)).map((e) => `${e.start.getDate()}/${e.start.getHours()} ${e.title}`);
+  const change = (db: EventDB, id: string, patch: object) => {
+    const { source, series } = db.get(id)!;
+    return { id, source, series, patch };
+  };
+  const all = (db: EventDB, id: string, patch: object) =>
+    db.batch(() => {
+      for (const c of wholeSeriesChanges(db, [change(db, id, patch)])) db.update(c.id, c.patch);
+    });
+  const only = (db: EventDB, id: string, patch: object) =>
+    db.upsert(changeOccurrences(db, [change(db, id, patch)]));
+  const until = at(1, 4);
+  const short = () => setup({ recurrence: { freq: "daily", until } });
+
+  test("replaces one occurrence, wherever it moves", () => {
+    const db = short();
+    only(db, "s@2027-01-02", { start: at(1, 6, 11), end: at(1, 6, 12), title: "Late" });
+    expect(week(db)).toEqual(["1/9 Standup", "3/9 Standup", "4/9 Standup", "6/11 Late"]);
+    expect(db.get("s@2027-01-02")).toMatchObject({ title: "Late", series: ref("2027-01-02") });
+    expect(db.update("s@2027-01-02", { title: "Later" })).toBe(true);
+    expect(week(db)[3]).toBe("6/11 Later");
+    db.delete("s@2027-01-02");
+    expect(week(db)).toEqual(["1/9 Standup", "2/9 Standup", "3/9 Standup", "4/9 Standup"]);
+  });
+  test("ticks one task alone", () => {
+    const db = setup({ done: false });
+    only(db, "s@2027-01-02", { done: true });
+    expect(db.getEvents(at(1, 1), at(1, 4)).map((event) => event.done)).toEqual([false, true, false]);
+  });
+  test("changeOccurrences passes other events through, patched", () => {
+    const db = short();
+    db.upsert({ id: "p", start: at(1, 1), end: at(1, 2), allDay: true, color: "red" });
+    only(db, "p", { title: "x", color: undefined });
+    expect(db.get("p")).toMatchObject({ title: "x", color: "red" });
+    expect(db.size).toBe(2);
+  });
+  test("is hidden without its series, in whichever order they are written", () => {
+    const db = new EventDB();
+    db.upsert(late(2));
+    expect(db.has("s@2027-01-02")).toBe(false);
+    expect(week(db)).toEqual([]);
+    db.upsert(short().get("s")!);
+    expect(week(db)).toEqual(["1/9 Standup", "2/11 Late", "3/9 Standup", "4/9 Standup"]);
+    db.delete("s");
+    expect(db.size).toBe(0);
+  });
+  test("is hidden while its date isn't in the series", () => {
+    const db = short();
+    db.upsert(late(3));
+    db.update("s", { recurrence: { freq: "daily", until: at(1, 2) } });
+    expect(week(db)).toEqual(["1/9 Standup", "2/9 Standup"]);
+    db.update("s", { recurrence: { freq: "daily", until } });
+    expect(week(db)[2]).toBe("3/11 Late");
+    for (const { id, patch } of skipOccurrences(db, [db.get("s@2027-01-03")!])) db.update(id, patch);
+    expect(week(db)).toEqual(["1/9 Standup", "2/9 Standup", "4/9 Standup"]);
+  });
+  test("notifies of every span it may show or hide", () => {
+    const db = short();
+    const spans: EventDBChange[] = [];
+    db.subscribe((c) => spans.push(c));
+    const covers = (date: Date) => {
+      const { ranges } = spans.pop()!;
+      return ranges.some(([from, to]) => from <= date.valueOf() && date.valueOf() < to);
+    };
+    const outside = { ...late(2), start: at(1, 20, 9), end: at(1, 20, 10) };
+    db.upsert(outside);
+    expect(covers(at(1, 2, 9))).toBe(true);
+    db.delete("s@2027-01-02");
+    expect(covers(at(1, 2, 9))).toBe(true);
+    db.upsert(outside);
+    db.update("s", { recurrence: { freq: "daily", until: at(1, 1) } });
+    expect(covers(at(1, 20, 9))).toBe(true);
+    db.update("s", { recurrence: { freq: "daily", until } });
+    db.delete("s");
+    expect(covers(at(1, 20, 9))).toBe(true);
+  });
+  test("replaying it notifies nobody", () => {
+    const db = short();
+    db.upsert(late(2));
+    const changes: EventDBChange[] = [];
+    db.subscribe((c) => changes.push(c));
+    db.upsert([db.get("s")!.toJSON(), late(2), db.get("s@2027-01-02")!.toJSON()]);
+    expect(changes).toEqual([]);
+  });
+  test("rejects a wrong id, date, recurrence or series", () => {
+    const db = short();
+    const bad = [
+      { ...late(2), id: "x" },
+      { ...late(2), series: ref("2027-02-30") },
+      { ...late(2), recurrence: { freq: "daily" as const } },
+    ];
+    for (const props of bad) expect(() => db.upsert(props)).toThrow(RangeError);
+    db.upsert([late(2), { ...late(2), series: undefined, id: "p" }]);
+    expect(() => db.update("s@2027-01-02", { recurrence: { freq: "daily" } })).toThrow(RangeError);
+    expect(() => db.update("p", { series: ref("2027-01-03") })).toThrow(RangeError);
+  });
+  test("moving the series takes neighbouring ones along, both ways", () => {
+    const db = short();
+    db.upsert([late(2), late(3, 13)]);
+    all(db, "s@2027-01-01", { start: at(1, 2, 10), end: at(1, 2, 10, 30) });
+    expect(week(db)).toEqual(["2/10 Standup", "3/11 Late", "4/13 Late", "5/10 Standup"]);
+    all(db, "s@2027-01-02", { start: at(1, 1, 10), end: at(1, 1, 10, 30) });
+    expect(week(db)).toEqual(["1/10 Standup", "2/11 Late", "3/13 Late", "4/10 Standup"]);
+    expect(db.size).toBe(3);
+  });
+  test("one still at its occurrence's time follows a new time", () => {
+    const db = short();
+    only(db, "s@2027-01-02", { title: "Renamed" });
+    all(db, "s@2027-01-01", { start: at(1, 1, 10), end: at(1, 1, 11) });
+    expect(week(db)[1]).toBe("2/10 Renamed");
+    expect(db.get("s@2027-01-02")?.end).toEqual(at(1, 2, 11));
+  });
+  test("moving the whole series by a changed one puts it where that was dropped", () => {
+    const db = short();
+    db.upsert({ ...late(2), start: at(1, 3, 11), end: at(1, 3, 12) });
+    all(db, "s@2027-01-02", { start: at(1, 3, 12), end: at(1, 3, 13) });
+    expect(week(db)).toEqual(["2/12 Standup", "3/12 Late", "4/12 Standup", "5/12 Standup"]);
+    expect(db.get("s")?.end).toEqual(at(1, 2, 13));
+  });
+  test("other fields apply to changed ones too, without moving them", () => {
+    const db = setup({ done: false, recurrence: { freq: "daily", until } });
+    db.upsert({ ...late(2), done: false });
+    all(db, "s@2027-01-02", { done: true });
+    expect(db.getEvents(at(1, 1), at(1, 8)).every((event) => event.done)).toBe(true);
+    expect(week(db)[1]).toBe("2/11 Late");
+  });
+  test("moves by month with a monthly series", () => {
+    const db = setup({ start: at(1, 15, 9), end: at(1, 15, 10), recurrence: { freq: "monthly" } });
+    only(db, "s@2027-02-15", { start: at(2, 16, 14), end: at(2, 16, 15) });
+    only(db, "s@2027-03-15", { title: "March" });
+    all(db, "s@2027-01-15", { start: at(1, 20, 9), end: at(1, 20, 10) });
+    expect(db.getEvents(at(1, 1), at(4, 1)).map((event) => [event.id, event.start])).toEqual([
+      ["s@2027-01-20", at(1, 20, 9)],
+      ["s@2027-02-20", at(2, 21, 14)],
+      ["s@2027-03-20", at(3, 20, 9)],
+    ]);
+  });
+});
+
 describe("EventDB with series", () => {
   test("resolves occurrence ids, only for days in the series", () => {
     const db = setup({ recurrence: { freq: "daily", until: at(3, 31) } });
@@ -686,6 +838,13 @@ describe("selection", () => {
     const selection = select(db, ["s@2027-01-02", "s@2027-01-03"]);
     db.update("s", { recurrence: { freq: "daily", except: ["2027-01-02"] } });
     expect([...selection.ids]).toEqual(["s@2027-01-03"]);
+  });
+  test("keeps an occurrence when it is changed or changed back", () => {
+    const db = setup();
+    const selection = select(db, ["s@2027-01-02"]);
+    db.upsert({ ...db.get("s@2027-01-02")!.toJSON(), title: "x" });
+    db.delete("s@2027-01-02");
+    expect([...selection.ids]).toEqual(["s@2027-01-02"]);
   });
   test("follows an event that becomes a series", () => {
     const db = setup({ recurrence: undefined });

@@ -1,4 +1,11 @@
-import { checkSeriesStart, copyRecurrence, type Recurrence, type SeriesRef } from "./recurrence";
+import {
+  checkSeriesStart,
+  copyRecurrence,
+  copySeriesRef,
+  occurrenceId,
+  type Recurrence,
+  type SeriesRef,
+} from "./recurrence";
 
 export interface CalendarEventConstructorProps {
   id?: string;
@@ -14,11 +21,15 @@ export interface CalendarEventConstructorProps {
   done?: boolean;
   // Makes the event a series; start and end are those of its first occurrence
   recurrence?: Recurrence;
+  // Makes the event a changed occurrence: it replaces the one its series has on `series.date`.
+  // Its id is always the occurrence's, `<series id>@<date>`, and may be left out.
+  series?: SeriesRef;
 }
 
 let idx = 0; // TODO: better id func
 
-// Fields that can be patched via EventDB.update
+// Fields that can be patched via EventDB.update. Patching `series` is for changed occurrences
+// only, and moves one to another date of its series, which changes its id.
 export type CalendarEventPatch = Partial<
   Omit<CalendarEventConstructorProps, "id">
 >;
@@ -33,10 +44,12 @@ export class CalendarEvent {
   color: string;
   done?: boolean;
   recurrence?: Recurrence;
-  // Set on occurrences of a series, which the db derives and never stores
+  // Set on occurrences of a series. The db derives them, and only stores changed ones.
   series?: SeriesRef;
   constructor(props: CalendarEventConstructorProps) {
-    this.id = props.id || (idx++).toString(); // TODO: better id func
+    this.series = copySeriesRef(props);
+    // TODO: better id func
+    this.id = props.id || (this.series ? occurrenceId(this.series) : (idx++).toString());
     this.source = props.source;
     this.title = props.title || "";
     this.start = props.start || new Date();

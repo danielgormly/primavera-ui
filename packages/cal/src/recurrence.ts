@@ -1,4 +1,8 @@
-import type { CalendarEvent, CalendarEventPatch } from "./model";
+import type {
+  CalendarEvent,
+  CalendarEventConstructorProps,
+  CalendarEventPatch,
+} from "./model";
 import type { EventChangeIntentDetail } from "./events/intents";
 import type { EventDB } from "./state";
 import { addDays, minutesOfDay, oneDayMs, shiftSpan, utcZeroDate } from "./time";
@@ -170,6 +174,26 @@ function isDateKey(key: string) {
   return /^\d{4}-\d{2}-\d{2}$/.test(key) && dateKey(parseDateKey(key)) === key;
 }
 
+export function occurrenceId({ id, date }: SeriesRef) {
+  return `${id}@${date}`;
+}
+
+// A checked copy of a changed occurrence's `series`
+export function copySeriesRef(event: {
+  id?: string;
+  series?: SeriesRef;
+  recurrence?: Recurrence;
+}): SeriesRef | undefined {
+  if (!event.series) return undefined;
+  const { id, date } = event.series;
+  if (!isDateKey(date)) throw new RangeError(`Invalid series date: ${date}`);
+  if (event.recurrence) throw new RangeError("An occurrence of a series can't have a recurrence");
+  if (event.id && event.id !== occurrenceId({ id, date })) {
+    throw new RangeError(`The id of a changed occurrence must be ${occurrenceId({ id, date })}`);
+  }
+  return { id, date };
+}
+
 const OCCURRENCE_ID = /^([^]+)@((\d{4})-(\d{2})-(\d{2}))$/;
 
 // The series and date named by an occurrence id. Only the shape is checked: a stored event
@@ -299,7 +323,7 @@ function occurrenceAt(series: CalendarEvent, days: number): CalendarEvent {
   const date = dateKey(span.start);
   // Keeps the prototype and extra fields of CalendarEvent subclasses
   return Object.assign(Object.create(Object.getPrototypeOf(series)), series, span, {
-    id: `${series.id}@${date}`,
+    id: occurrenceId({ id: series.id, date }),
     recurrence: undefined,
     series: { id: series.id, date },
   });
@@ -363,6 +387,9 @@ export function firstOccurrence(series: CalendarEvent) {
   return undefined;
 }
 
+// Where an occurrence's date goes when its series moves. Undefined if it has none.
+type MoveDate = (date: string) => string | undefined;
+
 // The same daily or weekly rule `days` later: every occurrence moves by exactly that much
 function shiftRecurrence(recurrence: Recurrence, days: number): Recurrence {
   const next = { ...recurrence };
@@ -397,16 +424,16 @@ function moveByMonths(series: CalendarEvent, interval: number, from: Date, to: D
   const start = new Date(series.start);
   start.setFullYear(start.getFullYear(), start.getMonth() + offset, day);
   const pattern = patternOf(series);
-  // Each skipped occurrence moves like the others. Dates the series didn't fall on are dropped,
-  // or they could skip one that it now does.
-  recurrence.except = recurrence.except?.flatMap((key) => {
+  // Dates the series didn't fall on go nowhere, or they could skip one that it now does
+  const moveDate: MoveDate = (key) => {
     const date = parseDateKey(key);
     const days = daysBetween(series.start, date);
     const index = pattern.indexUpTo(days);
     const newDay = dayIn(date, months);
-    if (index < 0 || pattern.dayAt(index) !== days || newDay === undefined) return [];
+    if (index < 0 || pattern.dayAt(index) !== days || newDay === undefined) return undefined;
     return dateKey(new Date(date.getFullYear(), date.getMonth() + months, newDay));
-  });
+  };
+  recurrence.except = recurrence.except?.flatMap((date) => moveDate(date) ?? []);
   if (recurrence.until) {
     // Ends in the month the last occurrence moved to
     const last = addDays(series.start, pattern.dayAt(lastIndex(series, pattern))!);
@@ -416,16 +443,17 @@ function moveByMonths(series: CalendarEvent, interval: number, from: Date, to: D
     recurrence.until =
       lastDay === undefined ? new Date(year, month + 1, 0) : new Date(year, month, lastDay);
   }
-  return { start, recurrence: copyRecurrence(recurrence)! };
+  return { start, recurrence: copyRecurrence(recurrence)!, moveDate };
 }
 
-// Applies an occurrence's new times to its whole series
+// Applies an occurrence's new times to its whole series. `occurrence` is as the series has it,
+// before any change of its own.
 function seriesPatch(
   series: CalendarEvent,
   occurrence: CalendarEvent,
   patch: CalendarEventPatch,
-): CalendarEventPatch {
-  if (!patch.start && !patch.end) return patch;
+): { patch: CalendarEventPatch; moveDate: MoveDate } {
+  if (!patch.start && !patch.end) return { patch, moveDate: (date) => date };
   const from = patch.start ?? occurrence.start;
   const to = patch.end ?? occurrence.end;
   const allDay = patch.allDay ?? series.allDay;
@@ -448,12 +476,66 @@ function seriesPatch(
     const recurrence = byMonths?.recurrence ?? shiftRecurrence(series.recurrence, days);
     if (!sameRecurrence(recurrence, series.recurrence)) next.recurrence = recurrence;
   }
-  return next;
+  const moveDate: MoveDate = (date) =>
+    "recurrence" in patch ? date : dateKey(addDays(parseDateKey(date), days));
+  return { patch: next, moveDate: byMonths?.moveDate ?? moveDate };
+}
+
+function sameSpan(a: CalendarEvent, b: CalendarEvent) {
+  return (
+    a.allDay === b.allDay &&
+    a.start.valueOf() === b.start.valueOf() &&
+    a.end.valueOf() === b.end.valueOf()
+  );
+}
+
+// What becomes of a series' changed occurrences when `edit` is applied to all of it. They move
+// with the occurrences they replace. One still at its occurrence's time takes the new time, as
+// does the edited one, whose time the series took. The others keep their time of day.
+function changedOccurrenceChanges(
+  changed: CalendarEvent[],
+  series: CalendarEvent,
+  edit: EventChangeIntentDetail["changes"][number],
+  seriesPatch: CalendarEventPatch,
+  moveDate: MoveDate,
+) {
+  const next: CalendarEvent = Object.assign(
+    Object.create(Object.getPrototypeOf(series)),
+    series,
+    seriesPatch,
+  );
+  const { start, end, allDay, recurrence, series: _, ...fields } = edit.patch;
+  const changes: EventChangeIntentDetail["changes"] = [];
+  let later = false;
+  for (const event of changed) {
+    const from = event.series!.date;
+    const date = moveDate(from);
+    if (date === undefined) continue; // hidden from now on
+    const patch: CalendarEventPatch = { ...fields };
+    if (date !== from) patch.series = { id: series.id, date };
+    if (date > from) later = true;
+    if (start || end) {
+      const before = occurrenceOn(series, from);
+      const after = occurrenceOn(next, date);
+      if (before && after && (event.id === edit.id || sameSpan(event, before))) {
+        patch.start = after.start;
+        patch.end = after.end;
+        patch.allDay = after.allDay;
+      } else if (date !== from) {
+        const days = daysBetween(parseDateKey(from), parseDateKey(date));
+        Object.assign(patch, shiftSpan(event, { days, minutes: 0 }));
+      }
+    }
+    if (Object.keys(patch).length) changes.push({ id: event.id, source: event.source, patch });
+  }
+  // Each has to leave its date before the next one takes it
+  return later ? changes.reverse() : changes;
 }
 
 // Turns the changes of a change intent into changes to stored events, applying an edit of one
 // occurrence to its whole series. Other events pass through. When several occurrences of a
-// series changed together (a multi-selection drag), the first stands for all of them.
+// series changed together (a multi-selection drag), the first stands for all of them. Includes
+// changes to the series' changed occurrences; apply them in order.
 export function wholeSeriesChanges(
   db: EventDB,
   changes: EventChangeIntentDetail["changes"],
@@ -467,12 +549,40 @@ export function wholeSeriesChanges(
     }
     const { id } = change.series;
     const series = db.get(id);
-    const occurrence = db.get(change.id);
-    if (seen.has(id) || !series || !occurrence) continue;
+    const event = db.get(change.id);
+    const occurrence = series?.recurrence && occurrenceOn(series, change.series.date);
+    if (seen.has(id) || !series || !event || !occurrence) continue;
     seen.add(id);
-    result.push({ id, source: change.source, patch: seriesPatch(series, occurrence, change.patch) });
+    // A changed occurrence brings its own times, so the series ends up where it was dropped
+    const edit = { ...change.patch };
+    if (edit.start || edit.end) {
+      edit.start ??= event.start;
+      edit.end ??= event.end;
+      if (event.allDay !== series.allDay) edit.allDay ??= event.allDay;
+    }
+    const { patch, moveDate } = seriesPatch(series, occurrence, edit);
+    result.push({ id, source: change.source, patch });
+    const changed = db.changedOccurrences(id);
+    if (changed.length) {
+      result.push(...changedOccurrenceChanges(changed, series, change, patch, moveDate));
+    }
   }
   return result;
+}
+
+// The events of a change intent with its changes applied, to upsert. An occurrence of a series
+// becomes a changed occurrence: a stored event that replaces it, leaving the rest as they are.
+export function changeOccurrences(
+  db: EventDB,
+  changes: EventChangeIntentDetail["changes"],
+): CalendarEventConstructorProps[] {
+  return changes.flatMap(({ id, patch }) => {
+    const event = db.get(id);
+    if (!event) return [];
+    // Like EventDB.update, undefined fields change nothing
+    const fields = Object.entries(patch).filter(([, value]) => value !== undefined);
+    return { ...event.toJSON(), ...Object.fromEntries(fields) };
+  });
 }
 
 // Changes to stored events that remove single occurrences from their series, e.g. the `events`

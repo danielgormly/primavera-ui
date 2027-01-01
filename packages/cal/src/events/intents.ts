@@ -15,8 +15,8 @@ export const EVENT_PASTE_INTENT = "cal-event-paste";
 export interface EventRef {
   id: string;
   source?: string;
-  // Set when the event is an occurrence of a series. `id` is then the occurrence's, which the
-  // db doesn't store: apply the intent to `series.id` (see wholeSeriesChanges).
+  // Set when the event is an occurrence of a series. `id` is then the occurrence's, which
+  // the db only stores once changed: see wholeSeriesChanges, changeOccurrences, skipOccurrences.
   series?: SeriesRef;
 }
 

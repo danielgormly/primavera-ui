@@ -291,15 +291,32 @@ In detail:
 ### Storage
 
 - The `EventDB` holds a series as one event, indexed by the span from its `start` to the end
-  of its last occurrence (`Infinity` without `until`). Occurrences are never stored: they are
+  of its last occurrence (`Infinity` without `until`). Unchanged occurrences are never stored: they are
   worked out for the range asked for, at a cost that doesn't depend on the series' age.
 - `getEvents` returns occurrences in place of the series, in order of start. An occurrence has
   the series' fields, its own `start` and `end`, no `recurrence`, and
   `series: { id, date }`: the series' id and the occurrence's local start date (`"2027-01-01"`).
 - An occurrence's id is `<series id>@<date>`. `db.get` and `db.has` accept it, and `db.get`
   of the series id gives the series. A stored event with the same id takes precedence.
-- Occurrences are read only: `update` and `delete` ignore their ids.
+- Derived occurrences are read only: `update` and `delete` ignore their ids.
 - A change to a series notifies once, with the series' id and its whole span.
+
+### Changed occurrences
+
+- A stored event with `series: { id, date }` replaces the occurrence its series has on `date`, as
+  iCalendar's `RECURRENCE-ID` does. `date` stays the original one wherever the event moves.
+- Its id is always `<series id>@<date>`, and is filled in if left out. Another id, a date that
+  isn't real, or a `recurrence` along with `series` throws a `RangeError`.
+- It is a full event: later changes to the series' title, colour and so on don't reach it, unless
+  made through `wholeSeriesChanges`.
+- It is hidden while its series isn't in the db or doesn't fall on `date` (including when `date` is
+  in `except`): `getEvents`, `get` and `has` leave it out. So it can be written before its
+  series, and undoing a change of rule brings it back. `changedOccurrences(seriesId)` lists all of
+  a series' stored ones, hidden or not.
+- It can be updated and deleted by id. Deleting it restores the occurrence it replaced; to remove
+  that too, skip its date. Deleting a series deletes its changed occurrences.
+- `update(id, { series })` moves it to another date of the same series, which changes its id, and
+  replaces any event already there. On other events it throws a `RangeError`.
 
 ### Interaction
 
@@ -311,8 +328,9 @@ In detail:
 - Occurrence elements carry a `recurring` class, for consumer styling.
 - When a series changes, selected occurrences it no longer has leave the selection. A selected
   event that becomes a series passes its selection to its first occurrence.
-- Intents, and `cal-event-contextmenu`, carry the occurrence's `id` plus its `series`. A
-  consumer that ignores `series` changes nothing, as the db doesn't store that id.
+- Intents, and `cal-event-contextmenu`, carry the occurrence's `id` plus its `series`,
+  changed or not. Applied to that `id` directly, they only affect changed occurrences, as the
+  db doesn't store others.
 - `wholeSeriesChanges(db, changes)` turns a change intent's `changes` into changes to stored
   events, for editing **all occurrences**. A move shifts the series by the same days and
   wall-clock minutes, and `until`, `byDay` and `weekStart` by the same days: moving the Monday
@@ -333,5 +351,13 @@ In detail:
 - Skipped dates move with the series in `wholeSeriesChanges`, by days or by month like the
   occurrences they stand for, so a deleted occurrence stays deleted. Changing only the time of
   day leaves them as they are.
-- One occurrence can't be edited alone yet, only skipped. That includes tasks: `done` belongs to
-  the series, so ticking one occurrence ticks them all.
+- `changeOccurrences(db, changes)` turns a change intent's `changes` into events to `upsert`, for
+  editing **only those occurrences**. Each becomes a changed occurrence. Other events are returned
+  too, with their change applied.
+- `wholeSeriesChanges` also returns changes for the series' changed occurrences, to apply in order:
+  - When the series changes day, they move along by as many days as the date they replace.
+  - One still at its occurrence's time takes the series' new time. Others keep their time of day.
+  - Moving or resizing a changed occurrence gives the whole series its new day, time and length.
+  - Other fields, such as `done`, are set on every one.
+  - One whose new month lacks the day is left as it is, and so hidden.
+- There is no helper yet for changing **this and following occurrences**.

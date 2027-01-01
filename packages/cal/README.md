@@ -85,7 +85,7 @@ Monthly events skip months without their date: one starting on the 31st has no o
 
 With `by`, monthly and yearly events fall on a weekday taken from `start`. `"weekday"` repeats its place in the month; one starting on a fifth Monday skips months with four. `"lastWeekday"` is always the last one, and throws if `start` isn't in the last 7 days of its month.
 
-The db stores one event, and occurrences are worked out as they come into view. Each has its own id, which can't be written to. Intents for one carry `series: { id, date }`, so apply them to the series:
+The db stores one event, and occurrences are worked out as they come into view. Each has its own id. Intents for one carry `series: { id, date }`, so you choose what they apply to. For the whole series:
 
 ```js
 import { EVENT_CHANGE_INTENT, EVENT_DELETE_INTENT, wholeSeriesChanges } from "@primavera-ui/cal";
@@ -111,7 +111,17 @@ db.batch(() => {
 });
 ```
 
-Editing a single occurrence isn't supported yet.
+To change only the chosen occurrences, store them. Each becomes an event with `series: { id, date }`, which replaces the occurrence on that date, like iCalendar's `RECURRENCE-ID`:
+
+```js
+import { changeOccurrences } from "@primavera-ui/cal";
+
+cal.container.addEventListener(EVENT_CHANGE_INTENT, (e) => {
+  db.upsert(changeOccurrences(db, e.detail.changes));
+});
+```
+
+`db.delete` on a changed occurrence restores the original. Deleting the series deletes its changed occurrences too. They are hidden whenever the series doesn't fall on their date, so your store can load them in any order.
 
 ## Copy and paste
 

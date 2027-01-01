@@ -12,6 +12,7 @@ import {
   EVENT_CONTEXT_MENU_EVENT,
   CONTEXT_MENU_EVENT,
   EVENT_PASTE_INTENT,
+  changeOccurrences,
   skipOccurrences,
   wholeSeriesChanges,
 } from "../src";
@@ -21,6 +22,9 @@ import type {
   CalendarEventConstructorProps,
   DraftChangeDetail,
   EventCreateIntentDetail,
+  EventChangeIntentDetail,
+  EventDeleteIntentDetail,
+  SeriesRef,
   EventContextMenuDetail,
   ContextMenuDetail,
   EventPasteIntentDetail,
@@ -50,9 +54,15 @@ const lastFriday = (hours: number) => {
   date.setDate(date.getDate() - ((date.getDay() + 2) % 7));
   return date;
 };
-// Deletes whole series for any of their occurrences
+// Deletes occurrences alone or with their whole series, as set in the controls
+const deleteEvents = (refs: { id: string; series?: SeriesRef }[]) =>
+  db.batch(() => {
+    if (params.seriesEdits === "all") return db.delete(refs.map((ref) => ref.series?.id ?? ref.id));
+    for (const { id, patch } of skipOccurrences(db, refs)) db.update(id, patch);
+    db.delete(refs.filter((ref) => !ref.series).map((ref) => ref.id));
+  });
 const deleteSelected = () =>
-  db.delete([...cal.selection.ids].map((id) => db.get(id)?.series?.id ?? id));
+  deleteEvents([...cal.selection.ids].flatMap((id) => db.get(id) ?? []));
 
 db.upsert([
   {
@@ -254,11 +264,13 @@ cal.container!.addEventListener(ALL_DAY_TOGGLE_EVENT, (e) => {
 
 // Stands in for the app's store: intents are applied and flow back into the db
 cal.container!.addEventListener(EVENT_DELETE_INTENT, (e) => {
-  db.delete(e.detail.events.map((ref) => ref.series?.id ?? ref.id));
+  deleteEvents((e as CustomEvent<EventDeleteIntentDetail>).detail.events);
 });
 cal.container!.addEventListener(EVENT_CHANGE_INTENT, (e) => {
+  const { changes } = (e as CustomEvent<EventChangeIntentDetail>).detail;
+  if (params.seriesEdits === "one") return db.upsert(changeOccurrences(db, changes));
   db.batch(() => {
-    for (const { id, patch } of wholeSeriesChanges(db, e.detail.changes)) db.update(id, patch);
+    for (const { id, patch } of wholeSeriesChanges(db, changes)) db.update(id, patch);
   });
 });
 cal.container!.addEventListener(EVENT_CREATE_INTENT, (e) => {
@@ -303,10 +315,22 @@ cal.container!.addEventListener(EVENT_CONTEXT_MENU_EVENT, (e) => {
               skipOccurrences(db, [{ series }]).forEach(({ id, patch }) => db.update(id, patch)),
           },
           {
+            label: "Rename only this one",
+            run: () => {
+              const title = prompt("Title", db.get(id)!.title);
+              if (title !== null) db.upsert(changeOccurrences(db, [{ id, patch: { title } }]));
+            },
+          },
+          {
+            label: "Undo changes to this one",
+            disabled: !db.changedOccurrences(series.id).some((event) => event.id === id),
+            run: () => db.delete(id),
+          },
+          {
             label: "Stop repeating after this",
             run: () =>
               db.update(series.id, {
-                recurrence: { ...db.get(series.id)!.recurrence!, until: db.get(id)!.start },
+                recurrence: { ...db.get(series.id)!.recurrence!, until: new Date(`${series.date}T00:00`) },
               }),
           },
         ]
@@ -477,6 +501,7 @@ const params = {
   events: eventCount,
   seed,
   colours: colourMode,
+  seriesEdits: "one" as "one" | "all",
 };
 function applyTheme(theme: "light" | "dark") {
   params.theme = theme;
@@ -566,6 +591,11 @@ data.addButton({ title: "Regenerate (reload)" }).on("click", () => {
 data.addButton({ title: "New seed" }).on("click", () => {
   params.seed = Math.floor(Math.random() * 999) + 1;
   pane.refresh();
+});
+
+data.addBinding(params, "seriesEdits", {
+  label: "edit series",
+  options: { "only this one": "one", "all occurrences": "all" },
 });
 
 const live = pane.addFolder({ title: "Live updates" });
