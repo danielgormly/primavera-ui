@@ -4,7 +4,7 @@ export {
   type CalendarEventConstructorProps,
   type CalendarEventPatch,
 } from "./model";
-export { wholeSeriesChanges, type Recurrence, type SeriesRef } from "./recurrence";
+export { wholeSeriesChanges, type Recurrence, type SeriesRef, type Weekday } from "./recurrence";
 export { eventColours } from "./colours";
 export { EventDB, type EventDBChange, type EventDBListener } from "./state";
 export {

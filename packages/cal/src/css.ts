@@ -280,30 +280,25 @@ export function createCalStyleTag(instanceId: string) {
     #${instanceId} .event-time {
       opacity: 0.75;
     }
-    /* Repeat symbol before an occurrence's time, or standing in for it in an all-day pill. Drawn
-       here rather than in the label because drag and resize rewrite the label's text. */
-    #${instanceId} .recurring .event-time::before, #${instanceId} .event-repeat::before {
-      content: "";
+    /* Repeat symbol before an occurrence's title (see RepeatMark), after a task's checkbox */
+    #${instanceId} .event-repeat {
       display: inline-block;
       width: 10px;
       height: 10px;
+      margin-right: 0.3em;
       vertical-align: -1px;
+      opacity: 0.75; /* matches .event-time */
       background: currentColor;
       -webkit-mask: ${REPEAT_MASK};
       mask: ${REPEAT_MASK};
     }
-    #${instanceId} .recurring .event-time::before {
-      margin-right: 0.3em;
-    }
-    #${instanceId} .event.compact .event-time::before {
+    #${instanceId} .event.compact .event-repeat {
       width: 8px;
       height: 8px;
       vertical-align: 0;
     }
     #${instanceId} .all-day-event .event-repeat {
       flex: none;
-      margin-left: 0.5em;
-      opacity: 0.75; /* matches .event-time */
     }
     /* Clipped to the whole lines that fit (--lines, set by EventEl), so no line shows cut off */
     #${instanceId} .event-text {

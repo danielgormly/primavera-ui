@@ -50,7 +50,7 @@ Each event has a pill: a bar in its colour along its left edge. `cal.setPills(fa
 
 ## Repeating events
 
-Set `recurrence` to repeat an event daily. `until` is the last day it repeats on, inclusive; leave it out to repeat forever.
+Set `recurrence` to repeat an event daily, or on days of the week. `until` is the last day it repeats on, inclusive; leave it out to repeat forever.
 
 ```js
 db.upsert({
@@ -63,6 +63,17 @@ db.upsert({
   recurrence: { freq: "daily", until: new Date(2027, 2, 31) },
 });
 ```
+
+The rules map directly to iCalendar's:
+
+| Repeats | `recurrence` | `RRULE` |
+|---|---|---|
+| Every third day | `{ freq: "daily", interval: 3 }` | `FREQ=DAILY;INTERVAL=3` |
+| Weekly, on the day it starts | `{ freq: "weekly" }` | `FREQ=WEEKLY` |
+| Mondays and Wednesdays | `{ freq: "weekly", byDay: ["mo", "we"] }` | `FREQ=WEEKLY;BYDAY=MO,WE` |
+| Every other Friday | `{ freq: "weekly", interval: 2, byDay: ["fr"] }` | `FREQ=WEEKLY;INTERVAL=2;BYDAY=FR` |
+
+If `start` isn't on one of the `byDay` days, the first occurrence is on the next one that is. Weeks start on Monday unless you set `weekStart` (`WKST`), which only matters with an `interval` over 1.
 
 The db stores one event, and occurrences are worked out as they come into view. Each has its own id, which can't be written to. Intents for one carry `series: { id, date }`, so apply them to the series:
 

@@ -5,7 +5,7 @@ import { describe, expect, test } from "bun:test";
 import { EventSelection } from "./events/selection";
 import type { PrimaveraCal } from "./cal";
 import type { CalendarEventConstructorProps } from "./model";
-import { wholeSeriesChanges } from "./recurrence";
+import { type Weekday, type WeeklyRecurrence, wholeSeriesChanges } from "./recurrence";
 import { EventDB, type EventDBChange } from "./state";
 import { addDays } from "./time";
 
@@ -102,6 +102,146 @@ describe("daily occurrences", () => {
   });
 });
 
+describe("every n days", () => {
+  const every = (interval: number, until?: Date) => ({ freq: "daily" as const, interval, until });
+  const dates = (db: EventDB, from: Date, to: Date) =>
+    db.getEvents(from, to).map((event) => event.series!.date);
+
+  test("counts from the start, through month ends and DST", () => {
+    const db = setup({ recurrence: every(3) });
+    expect(dates(db, at(1, 1), at(1, 11))).toEqual([
+      "2027-01-01", "2027-01-04", "2027-01-07", "2027-01-10",
+    ]);
+    expect(dates(db, at(1, 29), at(2, 6))).toEqual(["2027-01-31", "2027-02-03"]);
+    const april = db.getEvents(at(4, 1), at(4, 8)); // 25h day on Apr 4
+    expect(april.map((event) => event.start)).toEqual([at(4, 1, 9), at(4, 4, 9), at(4, 7, 9)]);
+  });
+  test("until may fall between occurrences", () => {
+    const db = setup({ recurrence: every(3, at(1, 6)) });
+    expect(dates(db, at(1, 1), at(2, 1))).toEqual(["2027-01-01", "2027-01-04"]);
+    expect(db.has("s@2027-01-07")).toBe(false);
+    const none = setup({ recurrence: every(3, new Date(2026, 11, 31)) });
+    expect(dates(none, at(1, 1), at(2, 1))).toEqual([]);
+  });
+  test("includes occurrences running on from earlier days", () => {
+    const long = setup({ start: at(1, 1), end: at(1, 6), allDay: true, recurrence: every(3) });
+    expect(dates(long, at(1, 8), at(1, 9))).toEqual(["2027-01-04", "2027-01-07"]);
+    const short = setup({ start: at(1, 1), end: at(1, 3), allDay: true, recurrence: every(3) });
+    expect(dates(short, at(1, 5), at(1, 6))).toEqual(["2027-01-04"]);
+    expect(dates(short, at(1, 6), at(1, 7))).toEqual([]);
+  });
+  test("resolves ids only for days it falls on", () => {
+    const db = setup({ recurrence: every(2) });
+    expect(db.has("s@2027-01-03")).toBe(true);
+    expect(db.has("s@2027-01-02")).toBe(false);
+    expect(db.has("s@2026-12-30")).toBe(false);
+  });
+  test("an interval of 1 is the same as none, others are changes", () => {
+    const db = setup();
+    expect(db.update("s", { recurrence: every(1) })).toBe(false);
+    expect(db.update("s", { recurrence: every(2) })).toBe(true);
+    expect(db.update("s", { recurrence: every(2) })).toBe(false);
+    expect(day(db, 1, 2)).toEqual([]);
+  });
+  test("rejects anything but a positive whole number", () => {
+    const db = setup();
+    for (const interval of [0, -1, 1.5, NaN, Infinity]) {
+      expect(() => db.update("s", { recurrence: every(interval) })).toThrow(RangeError);
+    }
+  });
+  test("moving the series keeps its interval", () => {
+    const db = setup({ recurrence: every(3, at(1, 10)) });
+    const { source, series } = db.get("s@2027-01-04")!;
+    const patch = { start: at(1, 5, 9), end: at(1, 5, 9, 30) };
+    const [moved] = wholeSeriesChanges(db, [{ id: "s@2027-01-04", source, series, patch }]);
+    db.update(moved.id, moved.patch);
+    expect(dates(db, at(1, 1), at(2, 1))).toEqual([
+      "2027-01-02", "2027-01-05", "2027-01-08", "2027-01-11",
+    ]);
+  });
+});
+
+describe("days of the week", () => {
+  // 2027-01-01 is a Friday
+  const weekly = (byDay?: Weekday[], rest: Partial<WeeklyRecurrence> = {}) => ({
+    freq: "weekly" as const,
+    byDay,
+    ...rest,
+  });
+  const dates = (db: EventDB, from = at(1, 1), to = at(2, 1)) =>
+    db.getEvents(from, to).map((event) => event.series!.date.slice(5));
+
+  test("without byDay, repeats on the start's weekday", () => {
+    const db = setup({ recurrence: weekly() });
+    expect(dates(db)).toEqual(["01-01", "01-08", "01-15", "01-22", "01-29"]);
+  });
+  test("falls on each day listed, in any order", () => {
+    const db = setup({ recurrence: weekly(["fr", "mo", "we", "mo"]) });
+    expect(dates(db, at(1, 1), at(1, 12))).toEqual(["01-01", "01-04", "01-06", "01-08", "01-11"]);
+    expect(dates(db, at(1, 6), at(1, 8))).toEqual(["01-06"]);
+    const april = db.getEvents(at(4, 2), at(4, 6)); // DST ends Apr 4
+    expect(april.map((event) => event.start)).toEqual([at(4, 2, 9), at(4, 5, 9)]);
+  });
+  test("starts on the first listed day on or after the start", () => {
+    const db = setup({ recurrence: weekly(["tu", "th"]) });
+    expect(dates(db, at(1, 1), at(1, 8))).toEqual(["01-05", "01-07"]);
+    expect(db.has("s@2027-01-01")).toBe(false);
+    expect(db.has("s@2026-12-31")).toBe(false);
+    expect(db.has("s@2027-01-05")).toBe(true);
+    expect(db.has("s@2027-01-06")).toBe(false);
+  });
+  test("until is inclusive", () => {
+    const until = (date: Date) => setup({ recurrence: weekly(["mo", "fr"], { until: date }) });
+    expect(dates(until(at(1, 8)))).toEqual(["01-01", "01-04", "01-08"]);
+    expect(dates(until(at(1, 7)))).toEqual(["01-01", "01-04"]);
+    const none = setup({ recurrence: weekly(["tu"], { until: at(1, 4) }) });
+    expect(dates(none)).toEqual([]);
+  });
+  test("every other week, by weekStart", () => {
+    const rule = (weekStart?: Weekday) =>
+      setup({ recurrence: weekly(["fr", "su", "mo"], { interval: 2, weekStart }) });
+    expect(dates(rule())).toEqual(["01-01", "01-03", "01-11", "01-15", "01-17", "01-25", "01-29", "01-31"]);
+    expect(dates(rule("su"))).toEqual(["01-01", "01-10", "01-11", "01-15", "01-24", "01-25", "01-29"]);
+  });
+  test("includes occurrences running on from earlier days", () => {
+    const db = setup({ start: at(1, 1), end: at(1, 4), allDay: true, recurrence: weekly(["fr", "sa"]) });
+    expect(dates(db, at(1, 10), at(1, 11))).toEqual(["01-08", "01-09"]);
+    expect(dates(db, at(1, 12), at(1, 13))).toEqual([]);
+  });
+  test("rejects bad days", () => {
+    const db = setup();
+    for (const recurrence of [weekly([]), weekly(["xx" as never]), { freq: "daily", byDay: ["mo"] }]) {
+      expect(() => db.update("s", { recurrence: recurrence as never })).toThrow(RangeError);
+    }
+  });
+  test("the same days in another order are no change", () => {
+    const db = setup({ recurrence: weekly(["mo", "we"]) });
+    expect(db.update("s", { recurrence: weekly(["we", "mo"]) })).toBe(false);
+    expect(db.update("s", { recurrence: weekly(["we"]) })).toBe(true);
+  });
+  test("moving the series moves every occurrence alike", () => {
+    const rules = [
+      weekly(),
+      weekly(["mo", "fr", "su"]),
+      weekly(["tu", "su"], { interval: 2 }),
+      weekly(["mo", "sa"], { interval: 3, weekStart: "su", until: at(3, 20) }),
+    ];
+    for (const recurrence of rules) {
+      for (const days of [-9, -1, 1, 4, 7]) {
+        const db = setup({ recurrence });
+        const starts = () =>
+          db.getEvents(new Date(2026, 0, 1), at(12, 1)).map((event) => event.start);
+        const before = starts().slice(0, 20);
+        const { id, start, end, source, series } = db.getEvents(at(1, 1), at(2, 1))[1];
+        const patch = { start: addDays(start, days), end: addDays(end, days) };
+        const [moved] = wholeSeriesChanges(db, [{ id, source, series, patch }]);
+        db.update(moved.id, moved.patch);
+        expect(starts().slice(0, 20)).toEqual(before.map((date) => addDays(date, days)));
+      }
+    }
+  });
+});
+
 describe("EventDB with series", () => {
   test("resolves occurrence ids, only for days in the series", () => {
     const db = setup({ recurrence: { freq: "daily", until: at(3, 31) } });
@@ -152,7 +292,7 @@ describe("EventDB with series", () => {
   });
   test("rejects an unsupported rule without changing the event", () => {
     const db = setup();
-    const recurrence = { freq: "weekly" } as never;
+    const recurrence = { freq: "monthly" } as never;
     expect(() => db.update("s", { title: "x", recurrence })).toThrow(RangeError);
     expect(db.get("s")?.title).toBe("Standup");
   });

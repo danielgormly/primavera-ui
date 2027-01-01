@@ -108,7 +108,8 @@ db.upsert([
     color: pick("green"),
     done: true,
   },
-  // Series: endless since last year, ending in 10 days, overnight, all-day
+  // Series: endless since last year, ending in 10 days, overnight, all-day, every 3 days,
+  // some days of the week, every other week
   {
     id: "daily-1",
     title: "Morning pages",
@@ -144,6 +145,33 @@ db.upsert([
     allDay: true,
     color: pick("red"),
     recurrence: { freq: "daily", until: dayAt(8) },
+  },
+  {
+    id: "daily-5",
+    title: "Water the plants",
+    start: dayAt(0, 8),
+    end: dayAt(0, 8.5),
+    allDay: false,
+    color: pick("green"),
+    recurrence: { freq: "daily", interval: 3 },
+  },
+  {
+    id: "weekly-1",
+    title: "Gym",
+    start: dayAt(-7, 6),
+    end: dayAt(-7, 7),
+    allDay: false,
+    color: pick("red"),
+    recurrence: { freq: "weekly", byDay: ["mo", "we", "fr"] },
+  },
+  {
+    id: "weekly-2",
+    title: "Sprint planning",
+    start: dayAt(-7, 16),
+    end: dayAt(-7, 17),
+    allDay: false,
+    color: pick("purple"),
+    recurrence: { freq: "weekly", interval: 2, byDay: ["tu"] },
   },
   // Long titles at a range of durations, to show how event text fits the lines available
   ...(
@@ -221,13 +249,30 @@ cal.container!.addEventListener(EVENT_CONTEXT_MENU_EVENT, (e) => {
           {
             label: "Stop repeating after this",
             run: () =>
-              db.update(series.id, { recurrence: { freq: "daily", until: db.get(id)!.start } }),
+              db.update(series.id, {
+                recurrence: { ...db.get(series.id)!.recurrence!, until: db.get(id)!.start },
+              }),
           },
         ]
       : [
           {
             label: "Repeat daily",
             run: () => db.update(id, { recurrence: { freq: "daily" } }),
+          },
+          {
+            label: "Repeat every 3 days",
+            run: () => db.update(id, { recurrence: { freq: "daily", interval: 3 } }),
+          },
+          {
+            label: "Repeat weekly",
+            run: () => db.update(id, { recurrence: { freq: "weekly" } }),
+          },
+          {
+            label: "Repeat on weekdays",
+            run: () =>
+              db.update(id, {
+                recurrence: { freq: "weekly", byDay: ["mo", "tu", "we", "th", "fr"] },
+              }),
           },
         ]),
   ]);

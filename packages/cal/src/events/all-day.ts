@@ -1,6 +1,7 @@
 import { PrimaveraCal } from "../cal";
 import { CalendarEvent } from "../model";
 import { getTimeRange, utcZeroDate } from "../time";
+import { RepeatMark } from "./dom";
 import { ExpandedEventLayoutSet } from "./layout";
 import { isTask, TaskCheck, taskClasses } from "./task";
 
@@ -43,7 +44,7 @@ export class AllDayEvents {
     if (cal.drag.has(event.id)) div.classList.add("dragging");
     if (cal.resize.has(event.id)) div.classList.add("resizing");
     taskClasses(div, event);
-    if (event.series) div.classList.add("recurring"); // repeat symbol, see css.ts
+    if (event.series) div.classList.add("recurring");
     // Kept for reflow()
     div.dataset.x = String(startZero);
     div.dataset.days = String(days);
@@ -56,6 +57,7 @@ export class AllDayEvents {
     title.className = "all-day-event-title";
     title.innerText = event.title;
     if (isTask(event)) div.appendChild(TaskCheck(event, cal.labels.task));
+    if (event.series) div.appendChild(RepeatMark());
     div.appendChild(title);
     // Timed events here run a day or more: the columns show the days, this shows the hours
     if (!event.allDay) {
@@ -63,10 +65,6 @@ export class AllDayEvents {
       time.className = "event-time";
       time.innerText = getTimeRange(event.start.valueOf(), event.end.valueOf(), cal.hour12);
       div.appendChild(time);
-    } else if (event.series) {
-      const repeat = document.createElement("span");
-      repeat.className = "event-repeat";
-      div.appendChild(repeat);
     }
     // Grab zones along the left (start) and right (end) edges (see resize.ts)
     for (const edge of ["start", "end"]) {

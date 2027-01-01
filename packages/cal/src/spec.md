@@ -215,23 +215,40 @@ makes it a regular event. A task is placed like any other event: timed, or all-d
 
 ## Repeating events
 
-An event with `recurrence` is a **series**. Daily is the only rule so far:
-`{ freq: "daily", until?: Date }`. Any other `freq` throws a `RangeError`.
+An event with `recurrence` is a **series**. There are two rules, and any other `freq` throws a
+`RangeError`:
 
-- The series' `start` and `end` are those of its first occurrence. Each later one starts a
-  calendar day after the last, at the same wall-clock time across DST. Timed occurrences keep
-  their elapsed duration, all-day ones their number of days.
+- `{ freq: "daily", interval?, until? }`: every `interval` days.
+- `{ freq: "weekly", interval?, byDay?, weekStart?, until? }`: on the days of the week in
+  `byDay`, every `interval` weeks.
+
+In detail:
+
+- Occurrences start at the wall-clock time of the series' `start`, across DST. Timed
+  occurrences keep their elapsed duration, all-day ones their number of days.
+- `interval` is a positive whole number, 1 when left out, as in an iCalendar `RRULE`. Anything
+  else throws a `RangeError`. Days and weeks are counted from `start`, straight through month
+  and year ends. An interval of 1 is stored as left out.
+- `byDay` lists weekdays by their iCalendar codes in lower case, `"mo"` to `"su"`, in any
+  order. Left out, it is the weekday of `start`. An empty list, an unknown day, or `byDay` on
+  a daily rule throws a `RangeError`.
+- The first occurrence is on the first day on or after `start` that the rule falls on. So if
+  `start` isn't on one of the `byDay` days, there is no occurrence on `start` itself.
+- `weekStart` is the first day of the week, `"mo"` when left out (iCalendar's `WKST`). With an
+  `interval` over 1 it decides which `byDay` days belong to the same week. Otherwise it has no
+  effect, and isn't stored.
 - `until` is the last local day an occurrence may start on, inclusive. Its time of day is
-  ignored. An occurrence starting that day runs to its full length. Without `until` the series
-  never ends; with one before `start` it has no occurrences.
+  ignored, and it needn't be a day the series falls on. An occurrence starting that
+  day runs to its full length. Without `until` the series never ends; with one before `start`
+  it has no occurrences.
 - Days and times are local to this device, like every event. An adapter for a series kept in
   another zone can't yet express an occurrence whose local time shifts with that zone's DST.
 - Making a series a regular event again is a full `upsert` without `recurrence`, as with `done`.
 
 ### Storage
 
-- The `EventDB` holds a series as one event, indexed by the span from its first occurrence to
-  the end of its last (`Infinity` without `until`). Occurrences are never stored: they are
+- The `EventDB` holds a series as one event, indexed by the span from its `start` to the end
+  of its last occurrence (`Infinity` without `until`). Occurrences are never stored: they are
   worked out for the range asked for, at a cost that doesn't depend on the series' age.
 - `getEvents` returns occurrences in place of the series, in order of start. An occurrence has
   the series' fields, its own `start` and `end`, no `recurrence`, and
@@ -245,9 +262,9 @@ An event with `recurrence` is a **series**. Daily is the only rule so far:
 
 - Occurrences are selected, dragged, resized and copied one by one. Copies are regular
   events: pasting one never makes a series.
-- Occurrences show a repeat symbol to the left of their time. An all-day occurrence has no
-  time, so the symbol follows its title. Like the time, it is hidden when space runs out in a
-  timed event, and left off segments that continue from a previous day.
+- Occurrences show a repeat symbol before their title, after the checkbox if they are tasks.
+  There it stays visible in events too short or narrow for their time. Like the title, it is
+  left off segments that continue from a previous day.
 - Occurrence elements carry a `recurring` class, for consumer styling.
 - When a series changes, selected occurrences it no longer has leave the selection. A selected
   event that becomes a series passes its selection to its first occurrence.
@@ -255,7 +272,8 @@ An event with `recurrence` is a **series**. Daily is the only rule so far:
   consumer that ignores `series` changes nothing, as the db doesn't store that id.
 - `wholeSeriesChanges(db, changes)` turns a change intent's `changes` into changes to stored
   events, for editing **all occurrences**. A move shifts the series by the same days and
-  wall-clock minutes, and `until` by the same days. A resize gives every occurrence the new
+  wall-clock minutes, and `until`, `byDay` and `weekStart` by the same days: moving the Monday
+  of a Monday and Wednesday series to Tuesday makes it Tuesday and Thursday. A resize gives every occurrence the new
   length. If several occurrences of one series changed together, the first decides. Changes to
   other events pass through.
 - There are no exceptions yet, so one occurrence can't be edited or deleted alone. That

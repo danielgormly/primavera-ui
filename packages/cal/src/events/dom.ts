@@ -44,7 +44,7 @@ function EventEl(
   if (dragging) div.classList.add("dragging");
   if (resizing) div.classList.add("resizing");
   taskClasses(div, event);
-  if (event.series) div.classList.add("recurring"); // repeat symbol, see css.ts
+  if (event.series) div.classList.add("recurring");
   div.dataset.eventId = event.id;
   div.style.top = `${layout.y}px`;
   div.style.setProperty("--x", layout.x.toString()); // left/width, see css.ts
@@ -63,7 +63,9 @@ function EventEl(
     const title = document.createElement("div");
     title.className = "event-title";
     title.innerText = event.title;
-    if (isTask(event)) title.prepend(TaskCheck(event, taskLabel)); // inline, so it wraps and clamps with the title
+    // Inline, so they wrap and clamp with the title
+    if (event.series) title.prepend(RepeatMark());
+    if (isTask(event)) title.prepend(TaskCheck(event, taskLabel));
     const time = document.createElement("div");
     time.className = "event-time";
     time.innerText = getTimeRange(event.start.valueOf(), event.end.valueOf(), hour12); // TODO: Consider caching
@@ -79,6 +81,13 @@ function EventEl(
   if (layout.startsToday) div.appendChild(ResizeHandle("start"));
   if (layout.endsToday) div.appendChild(ResizeHandle("end"));
   return div;
+}
+
+// Repeat symbol before an occurrence's title, drawn in css.ts
+export function RepeatMark() {
+  const mark = document.createElement("span");
+  mark.className = "event-repeat";
+  return mark;
 }
 
 function ResizeHandle(edge: "start" | "end") {
