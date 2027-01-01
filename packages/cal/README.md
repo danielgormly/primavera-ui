@@ -50,7 +50,7 @@ Each event has a pill: a bar in its colour along its left edge. `cal.setPills(fa
 
 ## Repeating events
 
-Set `recurrence` to repeat an event daily, on days of the week, monthly or yearly. `until` is the last day it repeats on, inclusive; leave it out to repeat forever.
+Set `recurrence` to repeat an event daily, on days of the week, monthly or yearly. `until` is the last day it repeats on, inclusive. To end after a number of times instead, set `count`, e.g. `count: 10`; skipped dates count too. Leave both out to repeat forever.
 
 ```js
 db.upsert({

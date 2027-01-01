@@ -482,6 +482,73 @@ describe("by weekday", () => {
   });
 });
 
+describe("count", () => {
+  const on = (start: Date, recurrence: Recurrence) =>
+    setup({ start, end: addDays(start, 0), recurrence });
+  const dates = (db: EventDB, years = 1) =>
+    db.getEvents(at(1, 1), new Date(2027 + years, 0, 1)).map((event) => event.series!.date);
+
+  test("ends after that many occurrences", () => {
+    expect(dates(on(at(1, 1, 9), { freq: "daily", interval: 2, count: 3 }))).toEqual([
+      "2027-01-01", "2027-01-03", "2027-01-05",
+    ]);
+    expect(dates(on(at(1, 1, 9), { freq: "daily", count: 1 }))).toEqual(["2027-01-01"]);
+    expect(dates(on(at(1, 26, 9), { freq: "monthly", by: "lastWeekday", count: 2 }))).toEqual([
+      "2027-01-26", "2027-02-23",
+    ]);
+  });
+  test("starts at the first occurrence, not a start off the byDay days", () => {
+    // January 1 is a Friday
+    const db = on(at(1, 1, 9), { freq: "weekly", byDay: ["mo", "we"], count: 3 });
+    expect(dates(db)).toEqual(["2027-01-04", "2027-01-06", "2027-01-11"]);
+  });
+  test("passes over months without the day", () => {
+    expect(dates(on(at(1, 31, 9), { freq: "monthly", count: 3 }))).toEqual([
+      "2027-01-31", "2027-03-31", "2027-05-31",
+    ]);
+    expect(dates(on(at(1, 29, 9), { freq: "monthly", by: "weekday", count: 3 }))).toEqual([
+      "2027-01-29", "2027-04-30", "2027-07-30",
+    ]);
+    const leap = on(new Date(2028, 1, 29, 9), { freq: "yearly", count: 2 });
+    expect(dates(leap, 20)).toEqual(["2028-02-29", "2032-02-29"]);
+  });
+  test("includes skipped dates", () => {
+    const db = on(at(1, 1, 9), { freq: "daily", count: 3, except: ["2027-01-02"] });
+    expect(dates(db)).toEqual(["2027-01-01", "2027-01-03"]);
+    expect(db.has("s@2027-01-04")).toBe(false);
+  });
+  test("is checked, and can't go with until", () => {
+    for (const count of [0, -1, 1.5, NaN, Infinity]) {
+      expect(() => setup({ recurrence: { freq: "daily", count } })).toThrow(RangeError);
+    }
+    expect(() => setup({ recurrence: { freq: "daily", count: 2, until: at(1, 5) } })).toThrow(
+      RangeError,
+    );
+  });
+  test("can be changed, or replaced by until", () => {
+    const db = on(at(1, 1, 9), { freq: "daily", count: 2 });
+    db.update("s", { recurrence: { freq: "daily", count: 4 } });
+    expect(dates(db).length).toBe(4);
+    db.update("s", { recurrence: { freq: "daily", until: at(1, 3) } });
+    expect(dates(db).length).toBe(3);
+  });
+  test("stays the same when the series moves", () => {
+    const db = on(at(1, 15, 9), { freq: "monthly", count: 3 });
+    const patch = { start: at(2, 28, 9), end: at(2, 28, 9) };
+    const series = { id: "s", date: "2027-02-15" };
+    for (const change of wholeSeriesChanges(db, [{ id: "s@2027-02-15", series, patch }])) {
+      db.update(change.id, change.patch);
+    }
+    expect(dates(db)).toEqual(["2027-01-28", "2027-02-28", "2027-03-28"]);
+  });
+  test("may run past the last possible date", () => {
+    for (const freq of ["daily", "weekly", "monthly", "yearly"] as const) {
+      const db = on(at(1, 31, 9), { freq, count: Number.MAX_SAFE_INTEGER });
+      expect(db.getEvents(at(1, 31), at(2, 1)).length).toBe(1);
+    }
+  });
+});
+
 describe("skipped dates", () => {
   const on = (start: Date, recurrence: Recurrence) =>
     setup({ start, end: new Date(start.valueOf() + 30 * 60_000), recurrence });

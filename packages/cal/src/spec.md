@@ -237,12 +237,12 @@ makes it a regular event. A task is placed like any other event: timed, or all-d
 An event with `recurrence` is a **series**. There are four rules, and any other `freq` throws
 a `RangeError`:
 
-- `{ freq: "daily", interval?, until?, except? }`: every `interval` days.
-- `{ freq: "weekly", interval?, byDay?, weekStart?, until?, except? }`: on the days of the week in
+- `{ freq: "daily", interval?, until?, count?, except? }`: every `interval` days.
+- `{ freq: "weekly", interval?, byDay?, weekStart?, until?, count?, except? }`: on the days of the week in
   `byDay`, every `interval` weeks.
-- `{ freq: "monthly", interval?, by?, until?, except? }`: on the day of the month of `start`, every
+- `{ freq: "monthly", interval?, by?, until?, count?, except? }`: on the day of the month of `start`, every
   `interval` months.
-- `{ freq: "yearly", interval?, by?, until?, except? }`: on the date of `start`, every `interval` years.
+- `{ freq: "yearly", interval?, by?, until?, count?, except? }`: on the date of `start`, every `interval` years.
 
 In detail:
 
@@ -267,7 +267,7 @@ In detail:
     i.e. in the last 7 days of its month, or else creating or updating the event throws a
     `RangeError` and changes nothing.
 - Every rule has an `RRULE` equivalent, but not the reverse. Several weekdays or dates in a month
-  (`BYDAY=1MO,3MO`), `BYSETPOS` and `COUNT` among others can't be expressed. An `RRULE` whose
+  (`BYDAY=1MO,3MO`) and `BYSETPOS` among others can't be expressed. An `RRULE` whose
   `DTSTART` isn't a day it falls on needs `start` moved to its first occurrence, except for `byDay`.
   There is no `RRULE` parser or serialiser.
 - The first occurrence is on the first day on or after `start` that the rule falls on. So if
@@ -277,8 +277,13 @@ In detail:
   effect, and isn't stored.
 - `until` is the last local day an occurrence may start on, inclusive. Its time of day is
   ignored, and it needn't be a day the series falls on. An occurrence starting that
-  day runs to its full length. Without `until` the series never ends; with one before `start`
-  it has no occurrences.
+  day runs to its full length. With an `until` before `start` the series has no occurrences.
+- `count` is the number of occurrences, as iCalendar's `COUNT`: a positive whole number, or else it
+  throws a `RangeError`. Counting starts at the first occurrence, so not at a `start` that isn't on
+  one of the `byDay` days. Dates in `except` count, so skipping one doesn't add another at the end.
+  Months without the day don't count: three times from January 31 is January, March and May.
+- A rule has `until` or `count`, and both together throw a `RangeError`. With neither, the
+  series never ends. To change one for the other, leave the old one out of the new `recurrence`.
 - `except` lists local dates (`"2027-01-18"`) the series skips, as iCalendar's `EXDATE`. Skipped
   dates still count towards `interval`, and skipping the first or last leaves `start` and `until`
   alone. Dates the series doesn't fall on have no effect. Anything that isn't a real date in
@@ -291,7 +296,7 @@ In detail:
 ### Storage
 
 - The `EventDB` holds a series as one event, indexed by the span from its `start` to the end
-  of its last occurrence (`Infinity` without `until`). Unchanged occurrences are never stored: they are
+  of its last occurrence (`Infinity` without `until` or `count`). Unchanged occurrences are never stored: they are
   worked out for the range asked for, at a cost that doesn't depend on the series' age.
 - `getEvents` returns occurrences in place of the series, in order of start. An occurrence has
   the series' fields, its own `start` and `end`, no `recurrence`, and
@@ -342,6 +347,8 @@ In detail:
   months as the occurrence did. `until` becomes that day in the month its last occurrence
   moved to, or the end of the month if it lacks the day. If the first month lacks the day, the
   series starts at its next occurrence that has it.
+- A `count` stays the same when its series moves. Moving a monthly series to a day that some
+  months lack therefore makes it end later.
 - With `by`, such a move takes the weekday and place in the month of the day it was dropped on:
   from the second Tuesday to the third Thursday makes it every third Thursday. `"lastWeekday"`
   is kept if dropped in the last 7 days of a month, and otherwise becomes `"weekday"`.

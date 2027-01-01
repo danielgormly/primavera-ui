@@ -330,7 +330,7 @@ cal.container!.addEventListener(EVENT_CONTEXT_MENU_EVENT, (e) => {
             label: "Stop repeating after this",
             run: () =>
               db.update(series.id, {
-                recurrence: { ...db.get(series.id)!.recurrence!, until: new Date(`${series.date}T00:00`) },
+                recurrence: { ...db.get(series.id)!.recurrence!, count: undefined, until: new Date(`${series.date}T00:00`) },
               }),
           },
         ]
@@ -342,6 +342,10 @@ cal.container!.addEventListener(EVENT_CONTEXT_MENU_EVENT, (e) => {
           {
             label: "Repeat every 3 days",
             run: () => db.update(id, { recurrence: { freq: "daily", interval: 3 } }),
+          },
+          {
+            label: "Repeat daily, 5 times",
+            run: () => db.update(id, { recurrence: { freq: "daily", count: 5 } }),
           },
           {
             label: "Repeat weekly",

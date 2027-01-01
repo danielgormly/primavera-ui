@@ -20,6 +20,8 @@ interface RecurrenceBase {
   // Last local day an occurrence may start on (inclusive; its time of day is ignored).
   // Left out, the series never ends.
   until?: Date;
+  // Number of occurrences, including those in `except`, as iCalendar's COUNT. Instead of `until`.
+  count?: number;
   // Local dates ("2027-01-01") it skips, as iCalendar's EXDATE
   except?: string[];
 }
@@ -85,7 +87,7 @@ function shiftWeekday(day: Weekday, days: number) {
 // A checked and normalised copy, so the db never aliases the caller's object
 export function copyRecurrence(recurrence?: Recurrence): Recurrence | undefined {
   if (!recurrence) return undefined;
-  const { freq, interval = 1, until, except } = recurrence;
+  const { freq, interval = 1, until, count, except } = recurrence;
   if (!FREQS.includes(freq)) {
     throw new RangeError(`Unsupported recurrence freq: ${freq}`);
   }
@@ -97,6 +99,13 @@ export function copyRecurrence(recurrence?: Recurrence): Recurrence | undefined 
   if (until !== undefined) {
     if (Number.isNaN(until.valueOf())) throw new RangeError("Invalid recurrence until");
     copy.until = new Date(until);
+  }
+  if (count !== undefined) {
+    if (!Number.isSafeInteger(count) || count < 1) {
+      throw new RangeError(`Invalid recurrence count: ${count}`);
+    }
+    if (until !== undefined) throw new RangeError("Recurrence can't have both until and count");
+    copy.count = count;
   }
   if (except?.length) {
     for (const date of except) {
@@ -147,6 +156,7 @@ export function sameRecurrence(a?: Recurrence, b?: Recurrence) {
       r.freq,
       r.interval,
       r.until?.valueOf(),
+      r.count,
       r.except,
       r.freq === "weekly" && [r.byDay, r.weekStart],
       monthDay(r),
@@ -210,6 +220,8 @@ interface Pattern {
   dayAt(index: number): number | undefined;
   // Index of the last occurrence on or before a day, never a skipped one. Negative if none.
   indexUpTo(day: number): number;
+  // Index of the nth occurrence, from 1. Infinity if it is later than a Date can be.
+  indexOfNth(n: number): number;
 }
 
 // `offsets` (ascending), repeated every `period` days. The first `skip` offsets are earlier in
@@ -226,6 +238,7 @@ function dayPattern(period: number, offsets = [0], skip = 0): Pattern {
       const reached = offsets.filter((offset) => offset <= rest).length;
       return periods * offsets.length + reached - 1 - skip;
     },
+    indexOfNth: (n) => n - 1,
   };
 }
 
@@ -275,6 +288,18 @@ function monthPattern(start: Date, interval: number, by?: MonthDay): Pattern {
       while (index >= 0 && !((dayAt(index) ?? Infinity) <= day)) index--;
       return index;
     },
+    indexOfNth(n) {
+      // Every month has these days, so no index is skipped
+      if (by === "lastWeekday" || start.getDate() <= 28) return n - 1;
+      let index = 0; // the start itself
+      for (let found = 1; found < n; ) {
+        index++;
+        const month = first.getUTCMonth() + index * interval;
+        if (Number.isNaN(Date.UTC(first.getUTCFullYear(), month))) return Infinity;
+        if (dayAt(index) !== undefined) found++;
+      }
+      return index;
+    },
   };
 }
 
@@ -304,9 +329,10 @@ function isSkipped({ recurrence }: CalendarEvent, date: string) {
   return recurrence?.except?.includes(date) ?? false;
 }
 
-// Index of the last occurrence, even if in `except`: Infinity without `until`, negative if there are none
+// Index of the last occurrence, even if in `except`: Infinity if endless, negative if there are none
 function lastIndex(series: CalendarEvent, pattern: Pattern) {
-  const until = series.recurrence?.until;
+  const { until, count } = series.recurrence ?? {};
+  if (count) return pattern.indexOfNth(count);
   return until ? pattern.indexUpTo(daysBetween(series.start, until)) : Infinity;
 }
 
@@ -334,7 +360,8 @@ export function seriesEnd(series: CalendarEvent) {
   const pattern = patternOf(series);
   const last = lastIndex(series, pattern);
   if (last === Infinity) return Infinity;
-  return occurrenceSpan(series, last < 0 ? 0 : pattern.dayAt(last)!).end.valueOf();
+  const end = occurrenceSpan(series, last < 0 ? 0 : pattern.dayAt(last)!).end.valueOf();
+  return Number.isNaN(end) ? Infinity : end; // a `count` may run past the last possible Date
 }
 
 // Occurrences intersecting [from, to), in order. Costs the same however old the series is.
