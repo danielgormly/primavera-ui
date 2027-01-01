@@ -32,7 +32,7 @@ DOM-backed vanilla JS calendar. Currently monthly view only.
 - [] Events falling on DST borders... move for recurring events..? or show that it's a fake or additional hour etc
 
 ## Repeating events
-- [] Repeating events (intial series)
+- [x] Repeating events (intial series): daily, optional until
 - [] Changing repeated events (future events, all events or only this event)
 - [] Overwriting repeated events (use indexed system)
 

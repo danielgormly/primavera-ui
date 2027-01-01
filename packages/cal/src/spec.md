@@ -212,3 +212,51 @@ makes it a regular event. A task is placed like any other event: timed, or all-d
   event itself: the box flips when the consumer writes `done` back to the db.
 - Turning a task back into a regular event is a full `upsert` without `done`. `update`
   ignores undefined fields, so `update(id, { done: undefined })` changes nothing.
+
+## Repeating events
+
+An event with `recurrence` is a **series**. Daily is the only rule so far:
+`{ freq: "daily", until?: Date }`. Any other `freq` throws a `RangeError`.
+
+- The series' `start` and `end` are those of its first occurrence. Each later one starts a
+  calendar day after the last, at the same wall-clock time across DST. Timed occurrences keep
+  their elapsed duration, all-day ones their number of days.
+- `until` is the last local day an occurrence may start on, inclusive. Its time of day is
+  ignored. An occurrence starting that day runs to its full length. Without `until` the series
+  never ends; with one before `start` it has no occurrences.
+- Days and times are local to this device, like every event. An adapter for a series kept in
+  another zone can't yet express an occurrence whose local time shifts with that zone's DST.
+- Making a series a regular event again is a full `upsert` without `recurrence`, as with `done`.
+
+### Storage
+
+- The `EventDB` holds a series as one event, indexed by the span from its first occurrence to
+  the end of its last (`Infinity` without `until`). Occurrences are never stored: they are
+  worked out for the range asked for, at a cost that doesn't depend on the series' age.
+- `getEvents` returns occurrences in place of the series, in order of start. An occurrence has
+  the series' fields, its own `start` and `end`, no `recurrence`, and
+  `series: { id, date }`: the series' id and the occurrence's local start date (`"2027-01-01"`).
+- An occurrence's id is `<series id>@<date>`. `db.get` and `db.has` accept it, and `db.get`
+  of the series id gives the series. A stored event with the same id takes precedence.
+- Occurrences are read only: `update` and `delete` ignore their ids.
+- A change to a series notifies once, with the series' id and its whole span.
+
+### Interaction
+
+- Occurrences are selected, dragged, resized and copied one by one. Copies are regular
+  events: pasting one never makes a series.
+- Occurrences show a repeat symbol to the left of their time. An all-day occurrence has no
+  time, so the symbol follows its title. Like the time, it is hidden when space runs out in a
+  timed event, and left off segments that continue from a previous day.
+- Occurrence elements carry a `recurring` class, for consumer styling.
+- When a series changes, selected occurrences it no longer has leave the selection. A selected
+  event that becomes a series passes its selection to its first occurrence.
+- Intents, and `cal-event-contextmenu`, carry the occurrence's `id` plus its `series`. A
+  consumer that ignores `series` changes nothing, as the db doesn't store that id.
+- `wholeSeriesChanges(db, changes)` turns a change intent's `changes` into changes to stored
+  events, for editing **all occurrences**. A move shifts the series by the same days and
+  wall-clock minutes, and `until` by the same days. A resize gives every occurrence the new
+  length. If several occurrences of one series changed together, the first decides. Changes to
+  other events pass through.
+- There are no exceptions yet, so one occurrence can't be edited or deleted alone. That
+  includes tasks: `done` belongs to the series, so ticking one occurrence ticks them all.

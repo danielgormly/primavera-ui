@@ -1,3 +1,5 @@
+import { copyRecurrence, type Recurrence, type SeriesRef } from "./recurrence";
+
 export interface CalendarEventConstructorProps {
   id?: string;
   // Which calendar/backend the event belongs to (e.g. a Loro doc, a Google calendar).
@@ -10,6 +12,8 @@ export interface CalendarEventConstructorProps {
   color: string;
   // Set (true or false) makes the event a task with a checkbox; undefined is a regular event
   done?: boolean;
+  // Makes the event a series; start and end are those of its first occurrence
+  recurrence?: Recurrence;
 }
 
 let idx = 0; // TODO: better id func
@@ -28,6 +32,9 @@ export class CalendarEvent {
   allDay: boolean;
   color: string;
   done?: boolean;
+  recurrence?: Recurrence;
+  // Set on occurrences of a series, which the db derives and never stores
+  series?: SeriesRef;
   constructor(props: CalendarEventConstructorProps) {
     this.id = props.id || (idx++).toString(); // TODO: better id func
     this.source = props.source;
@@ -36,6 +43,7 @@ export class CalendarEvent {
     this.color = props.color;
     this.allDay = props.allDay;
     this.done = props.done;
+    this.recurrence = copyRecurrence(props.recurrence);
     this.end =
       props.end ||
       new Date(new Date().setMinutes(new Date().getMinutes() + 15));
@@ -50,6 +58,8 @@ export class CalendarEvent {
       allDay: this.allDay,
       color: this.color,
       done: this.done,
+      recurrence: this.recurrence,
+      series: this.series,
     };
   }
   transfer() {

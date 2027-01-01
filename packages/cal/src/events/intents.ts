@@ -1,5 +1,6 @@
 import { PrimaveraCal } from "../cal";
-import { CalendarEventPatch } from "../model";
+import { CalendarEvent, CalendarEventPatch } from "../model";
+import type { SeriesRef } from "../recurrence";
 
 // User intents. The calendar never writes to its EventDB in response to user input:
 // it dispatches these (bubbling, on the cal's container) and the consumer applies
@@ -14,6 +15,13 @@ export const EVENT_PASTE_INTENT = "cal-event-paste";
 export interface EventRef {
   id: string;
   source?: string;
+  // Set when the event is an occurrence of a series. `id` is then the occurrence's, which the
+  // db doesn't store: apply the intent to `series.id` (see wholeSeriesChanges).
+  series?: SeriesRef;
+}
+
+export function eventRef({ id, source, series }: CalendarEvent): EventRef {
+  return series ? { id, source, series } : { id, source };
 }
 
 // A new event proposed by the user (a committed draft, see create.ts); the consumer
@@ -68,7 +76,7 @@ export function eventRefs(cal: PrimaveraCal, ids: Iterable<string>) {
   const refs: EventRef[] = [];
   for (const id of ids) {
     const event = cal.db.get(id);
-    if (event) refs.push({ id, source: event.source });
+    if (event) refs.push(eventRef(event));
   }
   return refs;
 }

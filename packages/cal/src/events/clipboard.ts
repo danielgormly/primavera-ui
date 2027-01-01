@@ -9,7 +9,7 @@ import {
 } from "../time";
 import { dayAt } from "./create";
 import { gridPoint, isAllDayRow, SNAP_MIN, timedTargets } from "./drag";
-import { dispatchIntent, EVENT_PASTE_INTENT, type EventRef } from "./intents";
+import { dispatchIntent, EVENT_PASTE_INTENT, eventRef, type EventRef } from "./intents";
 
 // An event as it was when copied: pasting still works after the original changes or is deleted
 export interface CopiedEvent extends EventRef {
@@ -70,8 +70,7 @@ export class EventClipboard {
       const event = this.cal.db.get(id);
       if (!event) continue;
       events.push({
-        id,
-        source: event.source,
+        ...eventRef(event),
         title: event.title,
         start: new Date(event.start),
         end: new Date(event.end),
@@ -93,8 +92,9 @@ export class EventClipboard {
   pasted(at: PastePoint) {
     const delta = pasteDelta(this.events, at);
     return this.events.map((event) => {
-      const { id, source, ...fields } = event;
-      return { ...fields, ...shiftSpan(event, delta), from: { id, source } };
+      const { id, source, series, ...fields } = event;
+      const from: EventRef = series ? { id, source, series } : { id, source };
+      return { ...fields, ...shiftSpan(event, delta), from };
     });
   }
   // Dispatches a paste intent for the copied events at a point (the marked one by default)

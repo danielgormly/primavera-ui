@@ -48,6 +48,38 @@ html[data-theme="dark"] #cal { --cal-bg: #0b0d10; }
 
 Each event has a pill: a bar in its colour along its left edge. `cal.setPills(false)` hides them, before or after mount; `cal.setPills(true)` brings them back.
 
+## Repeating events
+
+Set `recurrence` to repeat an event daily. `until` is the last day it repeats on, inclusive; leave it out to repeat forever.
+
+```js
+db.upsert({
+  id: "standup",
+  title: "Team standup",
+  start: new Date(2027, 0, 4, 9),
+  end: new Date(2027, 0, 4, 9, 30),
+  allDay: false,
+  color: "purple",
+  recurrence: { freq: "daily", until: new Date(2027, 2, 31) },
+});
+```
+
+The db stores one event, and occurrences are worked out as they come into view. Each has its own id, which can't be written to. Intents for one carry `series: { id, date }`, so apply them to the series:
+
+```js
+import { EVENT_CHANGE_INTENT, EVENT_DELETE_INTENT, wholeSeriesChanges } from "@primavera-ui/cal";
+
+cal.container.addEventListener(EVENT_CHANGE_INTENT, (e) => {
+  const changes = wholeSeriesChanges(db, e.detail.changes);
+  db.batch(() => changes.forEach(({ id, patch }) => db.update(id, patch)));
+});
+cal.container.addEventListener(EVENT_DELETE_INTENT, (e) => {
+  db.delete(e.detail.events.map((ref) => ref.series?.id ?? ref.id));
+});
+```
+
+Editing a single occurrence isn't supported yet.
+
 ## Copy and paste
 
 The calendar has no menu of its own. Wire `cal.clipboard` to yours:

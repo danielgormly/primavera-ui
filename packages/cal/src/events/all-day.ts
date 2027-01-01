@@ -43,6 +43,7 @@ export class AllDayEvents {
     if (cal.drag.has(event.id)) div.classList.add("dragging");
     if (cal.resize.has(event.id)) div.classList.add("resizing");
     taskClasses(div, event);
+    if (event.series) div.classList.add("recurring"); // repeat symbol, see css.ts
     // Kept for reflow()
     div.dataset.x = String(startZero);
     div.dataset.days = String(days);
@@ -62,6 +63,10 @@ export class AllDayEvents {
       time.className = "event-time";
       time.innerText = getTimeRange(event.start.valueOf(), event.end.valueOf(), cal.hour12);
       div.appendChild(time);
+    } else if (event.series) {
+      const repeat = document.createElement("span");
+      repeat.className = "event-repeat";
+      div.appendChild(repeat);
     }
     // Grab zones along the left (start) and right (end) edges (see resize.ts)
     for (const edge of ["start", "end"]) {

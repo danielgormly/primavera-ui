@@ -44,6 +44,7 @@ function EventEl(
   if (dragging) div.classList.add("dragging");
   if (resizing) div.classList.add("resizing");
   taskClasses(div, event);
+  if (event.series) div.classList.add("recurring"); // repeat symbol, see css.ts
   div.dataset.eventId = event.id;
   div.style.top = `${layout.y}px`;
   div.style.setProperty("--x", layout.x.toString()); // left/width, see css.ts

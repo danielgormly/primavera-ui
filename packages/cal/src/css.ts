@@ -1,4 +1,7 @@
+import repeatIcon from "./icons/repeat.svg?raw";
 import { EventSchemes } from "./colours";
+
+const REPEAT_MASK = `url("data:image/svg+xml,${encodeURIComponent(repeatIcon)}") center / contain no-repeat`;
 
 // Timed event text metrics, shared with EventEl so it can work out how many whole lines fit
 export const EVENT_FONT_PX = 11;
@@ -276,6 +279,31 @@ export function createCalStyleTag(instanceId: string) {
     /* Times sit back from the title, in timed events and all-day pills alike */
     #${instanceId} .event-time {
       opacity: 0.75;
+    }
+    /* Repeat symbol before an occurrence's time, or standing in for it in an all-day pill. Drawn
+       here rather than in the label because drag and resize rewrite the label's text. */
+    #${instanceId} .recurring .event-time::before, #${instanceId} .event-repeat::before {
+      content: "";
+      display: inline-block;
+      width: 10px;
+      height: 10px;
+      vertical-align: -1px;
+      background: currentColor;
+      -webkit-mask: ${REPEAT_MASK};
+      mask: ${REPEAT_MASK};
+    }
+    #${instanceId} .recurring .event-time::before {
+      margin-right: 0.3em;
+    }
+    #${instanceId} .event.compact .event-time::before {
+      width: 8px;
+      height: 8px;
+      vertical-align: 0;
+    }
+    #${instanceId} .all-day-event .event-repeat {
+      flex: none;
+      margin-left: 0.5em;
+      opacity: 0.75; /* matches .event-time */
     }
     /* Clipped to the whole lines that fit (--lines, set by EventEl), so no line shows cut off */
     #${instanceId} .event-text {

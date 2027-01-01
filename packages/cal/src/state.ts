@@ -3,6 +3,15 @@ import {
   CalendarEventConstructorProps,
   CalendarEventPatch,
 } from "./model";
+import {
+  copyRecurrence,
+  occurrenceOn,
+  occurrencesBetween,
+  parseOccurrenceId,
+  type Recurrence,
+  sameRecurrence,
+  seriesEnd,
+} from "./recurrence";
 import IntervalTree from "@flatten-js/interval-tree";
 
 type Range = [number, number];
@@ -10,7 +19,7 @@ type Range = [number, number];
 // Emitted once per mutation (or once per outermost batch)
 export interface EventDBChange {
   // Half-open [start, end) ms spans whose rendering may have changed: both where
-  // changed events were and where they are now
+  // changed events were and where they are now. An endless series' span ends at Infinity.
   ranges: Range[];
   ids: string[]; // created or updated (excludes deleted)
   deleted: string[];
@@ -18,23 +27,40 @@ export interface EventDBChange {
 
 export type EventDBListener = (change: EventDBChange) => void;
 
-const FIELDS = ["source", "title", "start", "end", "allDay", "color", "done"] as const;
+const FIELDS = [
+  "source",
+  "title",
+  "start",
+  "end",
+  "allDay",
+  "color",
+  "done",
+  "recurrence",
+] as const;
 
-function same(a: unknown, b: unknown) {
+function same(field: (typeof FIELDS)[number], a: unknown, b: unknown) {
+  if (field === "recurrence") return sameRecurrence(a as Recurrence, b as Recurrence);
   if (a instanceof Date && b instanceof Date) return a.valueOf() === b.valueOf();
   return a === b;
 }
 
-// Span an event occupies on screen; zero-length events still occupy their start
+function endOf(event: CalendarEvent) {
+  return event.recurrence ? seriesEnd(event) : event.end.valueOf();
+}
+
+// Span an event occupies on screen (a series: first occurrence to last); zero-length events
+// still occupy their start
 function spanOf(event: CalendarEvent): Range {
   const start = event.start.valueOf();
-  return [start, Math.max(start + 1, event.end.valueOf())];
+  return [start, Math.max(start + 1, endOf(event))];
 }
 
 // In-memory event index the calendar renders from. Mutations are idempotent: writing
 // values an event already has is a no-op and notifies nobody, so a store (Loro, a sync
 // engine, a Google Calendar adapter) can replay its state into the db freely.
 // Events are owned by the db: change them via update/upsert, not by mutating in place.
+// A series is one stored event, indexed by its whole span. Its occurrences are derived when
+// read, and can't be written: update/delete ignore their ids.
 export class EventDB {
   idMap = new Map<string, CalendarEvent>();
   tree = new IntervalTree<string>();
@@ -52,11 +78,16 @@ export class EventDB {
   get size() {
     return this.idMap.size;
   }
-  get(id: string) {
-    return this.idMap.get(id);
+  // A stored event (for a series, the series itself), or an occurrence by its id
+  get(id: string): CalendarEvent | undefined {
+    const event = this.idMap.get(id);
+    if (event) return event;
+    const ref = parseOccurrenceId(id);
+    const series = ref && this.idMap.get(ref.id);
+    return series?.recurrence ? occurrenceOn(series, ref!.date) : undefined;
   }
   has(id: string) {
-    return this.idMap.has(id);
+    return this.get(id) !== undefined;
   }
   // Notified after each mutation, or once at the end of a batch. Returns unsubscribe.
   subscribe(listener: EventDBListener) {
@@ -119,15 +150,27 @@ export class EventDB {
   loadEvents(sEvents: CalendarEventConstructorProps[]) {
     this.upsert(sEvents);
   }
-  // Events intersecting startDate (inclusive) to endDate (exclusive)
+  // Events intersecting startDate (inclusive) to endDate (exclusive), by start. Series are
+  // replaced by their occurrences in the range.
   getEvents(startDate: Date, endDate: Date) {
     const range: Range = [startDate.valueOf(), endDate.valueOf() - 1];
     const ids = this.tree.search(range);
     const arr: CalendarEvent[] = [];
+    let recurring = false;
     ids.forEach((id) => {
       const event = this.idMap.get(id);
-      if (event) arr.push(event);
+      if (!event) return;
+      if (event.recurrence) {
+        recurring = true;
+        arr.push(...occurrencesBetween(event, startDate, endDate));
+      } else arr.push(event);
     });
+    // The tree orders a series by its first occurrence, but layout needs chronological order
+    if (recurring) {
+      arr.sort(
+        (a, b) => a.start.valueOf() - b.start.valueOf() || a.end.valueOf() - b.end.valueOf(),
+      );
+    }
     return arr;
   }
   private upsertOne(props: CalendarEventConstructorProps | CalendarEvent) {
@@ -156,18 +199,21 @@ export class EventDB {
     patch: CalendarEventPatch,
     full: boolean,
   ) {
+    const recurrence = copyRecurrence(patch.recurrence); // throws before anything changes
     const before = spanOf(event);
     let changed = false;
     let moved = false;
     for (const field of FIELDS) {
       if (!(field in patch)) continue;
-      let value = patch[field];
+      let value = field === "recurrence" ? recurrence : patch[field];
       if (value === undefined && !full) continue;
-      if (same(event[field], value)) continue;
+      if (same(field, event[field], value)) continue;
       if (value instanceof Date) value = new Date(value); // don't alias the caller's Date
       (event as unknown as Record<string, unknown>)[field] = value;
       changed = true;
-      if (field === "start" || field === "end") moved = true;
+      if (field === "start" || field === "end" || field === "recurrence") moved = true;
+      // All-day and timed occurrences of a series end at different moments across DST
+      if (field === "allDay" && event.recurrence) moved = true;
     }
     if (!changed) return false;
     if (moved) {
@@ -182,7 +228,7 @@ export class EventDB {
     // The tree's intervals are closed, but an event's end is exclusive:
     // one ending at midnight shouldn't touch the following day
     const start = event.start.valueOf();
-    const range: Range = [start, Math.max(start, event.end.valueOf() - 1)];
+    const range: Range = [start, Math.max(start, endOf(event) - 1)];
     this.tree.insert(range, event.id);
     this.indexed.set(event.id, range);
   }

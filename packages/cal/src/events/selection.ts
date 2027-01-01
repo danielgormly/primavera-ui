@@ -1,4 +1,6 @@
 import { PrimaveraCal } from "../cal";
+import { firstOccurrence, parseOccurrenceId } from "../recurrence";
+import type { EventDBChange } from "../state";
 
 export const SELECTION_CHANGE_EVENT = "cal-selection-change";
 
@@ -43,13 +45,24 @@ export class EventSelection {
   clear() {
     this.set([]);
   }
-  // Drops ids (e.g. events deleted from the db); no-op if none are selected
-  remove(ids: Iterable<string>) {
-    let removed = false;
-    for (const id of ids) {
-      if (this.ids.delete(id)) removed = true;
+  // Keeps the selection to what the db still holds after a change: drops deleted events and
+  // occurrences their series no longer has. A selected event that became a series hands over
+  // to its first occurrence, which is what's on screen in its place.
+  reconcile(change: EventDBChange) {
+    if (!this.ids.size) return;
+    const { db } = this.cal;
+    const changed = new Set([...change.ids, ...change.deleted]);
+    const next: string[] = [];
+    for (const id of this.ids) {
+      if (!changed.has(id) && !changed.has(parseOccurrenceId(id)?.id ?? id)) {
+        next.push(id);
+        continue;
+      }
+      let event = db.get(id);
+      if (event?.recurrence) event = firstOccurrence(event);
+      if (event) next.push(event.id);
     }
-    if (removed) this.emit();
+    this.set(next); // no-op when nothing changed
   }
   // Elements rendered later pick up selection on creation; this covers those already in the DOM
   syncDom(id: string) {

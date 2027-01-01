@@ -36,6 +36,7 @@ import { TASK_CHECK_SELECTOR, taskCheckClick } from "./events/task";
 import {
   dispatchIntent,
   EVENT_DELETE_INTENT,
+  eventRef,
   eventRefs,
 } from "./events/intents";
 import { RANGE_CHANGE_EVENT, type VisibleRange } from "./events/range";
@@ -118,7 +119,7 @@ export class PrimaveraCal {
     this.db = db;
     this.unsubscribeDB = db.subscribe((change) => {
       this.coordinator.dataChanged(change);
-      if (change.deleted.length) this.selection.remove(change.deleted);
+      this.selection.reconcile(change);
     });
   }
   mount = (container: HTMLDivElement) => {
@@ -417,8 +418,7 @@ export class PrimaveraCal {
     const shown = this.container?.dispatchEvent(
       new CustomEvent<EventContextMenuDetail>(EVENT_CONTEXT_MENU_EVENT, {
         detail: {
-          id: calEvent.id,
-          source: calEvent.source,
+          ...eventRef(calEvent),
           clientX: event.clientX,
           clientY: event.clientY,
         },

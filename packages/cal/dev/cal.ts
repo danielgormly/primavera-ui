@@ -12,6 +12,7 @@ import {
   EVENT_CONTEXT_MENU_EVENT,
   CONTEXT_MENU_EVENT,
   EVENT_PASTE_INTENT,
+  wholeSeriesChanges,
 } from "../src";
 import type {
   VisibleRange,
@@ -39,6 +40,11 @@ const pick = (c: Colour) => (colourMode === "all" ? c : colourMode);
 const db = new EventDB();
 const today = new Date();
 today.setHours(0, 0, 0, 0);
+const dayAt = (days: number, hours = 0) =>
+  new Date(today.getFullYear(), today.getMonth(), today.getDate() + days, 0, hours * 60);
+// Deletes whole series for any of their occurrences
+const deleteSelected = () =>
+  db.delete([...cal.selection.ids].map((id) => db.get(id)?.series?.id ?? id));
 
 db.upsert([
   {
@@ -102,6 +108,43 @@ db.upsert([
     color: pick("green"),
     done: true,
   },
+  // Series: endless since last year, ending in 10 days, overnight, all-day
+  {
+    id: "daily-1",
+    title: "Morning pages",
+    start: new Date(today.getFullYear() - 1, 0, 1, 7),
+    end: new Date(today.getFullYear() - 1, 0, 1, 7, 45),
+    allDay: false,
+    color: pick("cornflower"),
+    recurrence: { freq: "daily" },
+  },
+  {
+    id: "daily-2",
+    title: "Physio exercises",
+    start: dayAt(0, 18),
+    end: dayAt(0, 18.5),
+    allDay: false,
+    color: pick("orange"),
+    recurrence: { freq: "daily", until: dayAt(10) },
+  },
+  {
+    id: "daily-3",
+    title: "Backup window",
+    start: dayAt(0, 23),
+    end: dayAt(1, 1),
+    allDay: false,
+    color: pick("green"),
+    recurrence: { freq: "daily", until: dayAt(4) },
+  },
+  {
+    id: "daily-4",
+    title: "On call",
+    start: dayAt(4),
+    end: dayAt(5),
+    allDay: true,
+    color: pick("red"),
+    recurrence: { freq: "daily", until: dayAt(8) },
+  },
   // Long titles at a range of durations, to show how event text fits the lines available
   ...(
     [
@@ -139,11 +182,11 @@ cal.container!.addEventListener(ALL_DAY_TOGGLE_EVENT, (e) => {
 
 // Stands in for the app's store: intents are applied and flow back into the db
 cal.container!.addEventListener(EVENT_DELETE_INTENT, (e) => {
-  db.delete(e.detail.events.map((ref) => ref.id));
+  db.delete(e.detail.events.map((ref) => ref.series?.id ?? ref.id));
 });
 cal.container!.addEventListener(EVENT_CHANGE_INTENT, (e) => {
   db.batch(() => {
-    for (const { id, patch } of e.detail.changes) db.update(id, patch);
+    for (const { id, patch } of wholeSeriesChanges(db, e.detail.changes)) db.update(id, patch);
   });
 });
 cal.container!.addEventListener(EVENT_CREATE_INTENT, (e) => {
@@ -159,7 +202,7 @@ cal.container!.addEventListener(EVENT_PASTE_INTENT, (e) => {
 });
 // Stand-in menus: copy (or cut) from an event, paste from empty space
 cal.container!.addEventListener(EVENT_CONTEXT_MENU_EVENT, (e) => {
-  const { clientX, clientY } = (e as CustomEvent<EventContextMenuDetail>).detail;
+  const { id, series, clientX, clientY } = (e as CustomEvent<EventContextMenuDetail>).detail;
   e.preventDefault();
   const count = cal.selection.ids.size;
   const label = count > 1 ? ` ${count} events` : "";
@@ -169,10 +212,24 @@ cal.container!.addEventListener(EVENT_CONTEXT_MENU_EVENT, (e) => {
       label: `Cut${label}`,
       run: () => {
         cal.clipboard.copy();
-        db.delete([...cal.selection.ids]);
+        deleteSelected();
       },
     },
-    { label: `Delete${label}`, run: () => db.delete([...cal.selection.ids]) },
+    { label: `Delete${label}`, run: deleteSelected },
+    ...(series
+      ? [
+          {
+            label: "Stop repeating after this",
+            run: () =>
+              db.update(series.id, { recurrence: { freq: "daily", until: db.get(id)!.start } }),
+          },
+        ]
+      : [
+          {
+            label: "Repeat daily",
+            run: () => db.update(id, { recurrence: { freq: "daily" } }),
+          },
+        ]),
   ]);
 });
 cal.container!.addEventListener(CONTEXT_MENU_EVENT, (e) => {
@@ -394,7 +451,7 @@ data.addButton({ title: "New seed" }).on("click", () => {
 });
 
 const live = pane.addFolder({ title: "Live updates" });
-live.addButton({ title: "Delete selected" }).on("click", () => db.delete([...cal.selection.ids]));
+live.addButton({ title: "Delete selected" }).on("click", deleteSelected);
 
 // Random events spread over ±6 weeks from today; ~15% all-day
 function generateEvents(count: number, seed: number): CalendarEventConstructorProps[] {

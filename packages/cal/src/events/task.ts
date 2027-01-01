@@ -1,6 +1,6 @@
 import { PrimaveraCal } from "../cal";
 import { CalendarEvent } from "../model";
-import { dispatchIntent, EVENT_CHANGE_INTENT } from "./intents";
+import { dispatchIntent, EVENT_CHANGE_INTENT, eventRef } from "./intents";
 
 // Tasks (events with `done` set) show a checkbox before their title. See spec.md "Tasks".
 
@@ -34,7 +34,7 @@ export function taskCheckClick(cal: PrimaveraCal, target: Element) {
   const event = id ? cal.db.get(id) : undefined;
   if (event && isTask(event)) {
     dispatchIntent(cal, EVENT_CHANGE_INTENT, {
-      changes: [{ id: event.id, source: event.source, patch: { done: !event.done } }],
+      changes: [{ ...eventRef(event), patch: { done: !event.done } }],
     });
   }
   return true;
