@@ -4,6 +4,7 @@ import {
   CalendarEventPatch,
 } from "./model";
 import {
+  checkSeriesStart,
   copyRecurrence,
   occurrenceOn,
   occurrencesBetween,
@@ -199,7 +200,9 @@ export class EventDB {
     patch: CalendarEventPatch,
     full: boolean,
   ) {
-    const recurrence = copyRecurrence(patch.recurrence); // throws before anything changes
+    // These throw before anything changes
+    const recurrence = copyRecurrence(patch.recurrence);
+    checkSeriesStart(recurrence ?? (full ? undefined : event.recurrence), patch.start ?? event.start);
     const before = spanOf(event);
     let changed = false;
     let moved = false;

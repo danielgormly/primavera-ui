@@ -240,9 +240,9 @@ a `RangeError`:
 - `{ freq: "daily", interval?, until? }`: every `interval` days.
 - `{ freq: "weekly", interval?, byDay?, weekStart?, until? }`: on the days of the week in
   `byDay`, every `interval` weeks.
-- `{ freq: "monthly", interval?, until? }`: on the day of the month of `start`, every
+- `{ freq: "monthly", interval?, by?, until? }`: on the day of the month of `start`, every
   `interval` months.
-- `{ freq: "yearly", interval?, until? }`: on the date of `start`, every `interval` years.
+- `{ freq: "yearly", interval?, by?, until? }`: on the date of `start`, every `interval` years.
 
 In detail:
 
@@ -258,6 +258,18 @@ In detail:
   has no occurrence in February or April. It doesn't fall back to the last day of the month.
   Skipped months still count towards `interval`. Likewise, a yearly rule starting on February
   29 only falls on leap years.
+- `by` makes a monthly or yearly rule fall on a weekday instead of a date, both taken from
+  `start`. A yearly rule stays in the month of `start`. Any other value, or `by` on a daily or
+  weekly rule, throws a `RangeError`.
+  - `"weekday"`: the same weekday in the same place in the month. Starting on the second Tuesday,
+    it is every second Tuesday (`BYDAY=2TU`). Starting on a fifth one, it skips months with four.
+  - `"lastWeekday"`: the last of that weekday in the month (`BYDAY=-1TU`). `start` has to be one,
+    i.e. in the last 7 days of its month, or else creating or updating the event throws a
+    `RangeError` and changes nothing.
+- Every rule has an `RRULE` equivalent, but not the reverse. Several weekdays or dates in a month
+  (`BYDAY=1MO,3MO`), `BYSETPOS` and `COUNT` among others can't be expressed. An `RRULE` whose
+  `DTSTART` isn't a day it falls on needs `start` moved to its first occurrence, except for `byDay`.
+  There is no `RRULE` parser or serialiser.
 - The first occurrence is on the first day on or after `start` that the rule falls on. So if
   `start` isn't on one of the `byDay` days, there is no occurrence on `start` itself.
 - `weekStart` is the first day of the week, `"mo"` when left out (iCalendar's `WKST`). With an
@@ -307,5 +319,8 @@ In detail:
   months as the occurrence did. `until` becomes that day in the month its last occurrence
   moved to, or the end of the month if it lacks the day. If the first month lacks the day, the
   series starts at its next occurrence that has it.
+- With `by`, such a move takes the weekday and place in the month of the day it was dropped on:
+  from the second Tuesday to the third Thursday makes it every third Thursday. `"lastWeekday"`
+  is kept if dropped in the last 7 days of a month, and otherwise becomes `"weekday"`.
 - There are no exceptions yet, so one occurrence can't be edited or deleted alone. That
   includes tasks: `done` belongs to the series, so ticking one occurrence ticks them all.

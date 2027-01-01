@@ -25,6 +25,7 @@ import type {
   EventPasteIntentDetail,
 } from "../src";
 import { eventColours } from "../src/colours";
+import { addDays } from "../src/time";
 
 // Generated event count and seed live in the URL so a reload reproduces the same data
 const url = new URL(location.href);
@@ -42,6 +43,12 @@ const today = new Date();
 today.setHours(0, 0, 0, 0);
 const dayAt = (days: number, hours = 0) =>
   new Date(today.getFullYear(), today.getMonth(), today.getDate() + days, 0, hours * 60);
+// The last Friday of last month
+const lastFriday = (hours: number) => {
+  const date = new Date(today.getFullYear(), today.getMonth(), 0, hours);
+  date.setDate(date.getDate() - ((date.getDay() + 2) % 7));
+  return date;
+};
 // Deletes whole series for any of their occurrences
 const deleteSelected = () =>
   db.delete([...cal.selection.ids].map((id) => db.get(id)?.series?.id ?? id));
@@ -109,7 +116,7 @@ db.upsert([
     done: true,
   },
   // Series: endless since last year, ending in 10 days, overnight, all-day, every 3 days,
-  // some days of the week, every other week, monthly, yearly
+  // some days of the week, every other week, monthly, yearly, an nth and a last weekday
   {
     id: "daily-1",
     title: "Morning pages",
@@ -190,6 +197,24 @@ db.upsert([
     allDay: true,
     color: pick("purple"),
     recurrence: { freq: "yearly" },
+  },
+  {
+    id: "monthly-2",
+    title: "Book club",
+    start: dayAt(2, 19),
+    end: dayAt(2, 20.5),
+    allDay: false,
+    color: pick("cornflower"),
+    recurrence: { freq: "monthly", by: "weekday" },
+  },
+  {
+    id: "monthly-3",
+    title: "Month-end drinks",
+    start: lastFriday(17),
+    end: lastFriday(18),
+    allDay: false,
+    color: pick("yellow"),
+    recurrence: { freq: "monthly", by: "lastWeekday" },
   },
   // Long titles at a range of durations, to show how event text fits the lines available
   ...(
@@ -295,6 +320,15 @@ cal.container!.addEventListener(EVENT_CONTEXT_MENU_EVENT, (e) => {
           {
             label: "Repeat monthly",
             run: () => db.update(id, { recurrence: { freq: "monthly" } }),
+          },
+          {
+            label: "Repeat monthly on this weekday",
+            run: () => db.update(id, { recurrence: { freq: "monthly", by: "weekday" } }),
+          },
+          {
+            label: "Repeat monthly on the last of this weekday",
+            disabled: addDays(db.get(id)!.start, 7).getMonth() === db.get(id)!.start.getMonth(),
+            run: () => db.update(id, { recurrence: { freq: "monthly", by: "lastWeekday" } }),
           },
           {
             label: "Repeat yearly",

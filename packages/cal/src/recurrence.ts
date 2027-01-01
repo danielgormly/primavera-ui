@@ -31,14 +31,22 @@ export interface WeeklyRecurrence extends RecurrenceBase {
   weekStart?: Weekday;
 }
 
+// How a monthly or yearly rule takes its day from the series' start. Left out, by its date.
+// "weekday": by its weekday and which one of the month it is, e.g. the 2nd Tuesday.
+// "lastWeekday": the last one of its weekday in the month, which the start has to be.
+const MONTH_DAYS = ["weekday", "lastWeekday"] as const;
+export type MonthDay = (typeof MONTH_DAYS)[number];
+
 // On the day of the month of the series' start. Months without that day are skipped.
 export interface MonthlyRecurrence extends RecurrenceBase {
   freq: "monthly";
+  by?: MonthDay;
 }
 
-// On the date of the series' start. One on February 29 only falls on leap years.
+// On the day of the series' start, in its month. One on February 29 only falls on leap years.
 export interface YearlyRecurrence extends RecurrenceBase {
   freq: "yearly";
+  by?: MonthDay;
 }
 
 export type Recurrence =
@@ -96,7 +104,27 @@ export function copyRecurrence(recurrence?: Recurrence): Recurrence | undefined 
   } else if ("byDay" in recurrence && recurrence.byDay !== undefined) {
     throw new RangeError("Recurrence byDay needs freq weekly");
   }
+  if ("by" in recurrence && recurrence.by !== undefined) {
+    if (copy.freq !== "monthly" && copy.freq !== "yearly") {
+      throw new RangeError("Recurrence by needs freq monthly or yearly");
+    }
+    if (!MONTH_DAYS.includes(recurrence.by)) {
+      throw new RangeError(`Invalid recurrence by: ${recurrence.by}`);
+    }
+    copy.by = recurrence.by;
+  }
   return copy;
+}
+
+// Throws if a series with this rule can't start on `start`
+export function checkSeriesStart(recurrence: Recurrence | undefined, start: Date) {
+  if (recurrence && monthDay(recurrence) === "lastWeekday" && !inLastWeek(start)) {
+    throw new RangeError("Recurrence by lastWeekday needs a start in the last 7 days of its month");
+  }
+}
+
+function monthDay(recurrence: Recurrence) {
+  return "by" in recurrence ? recurrence.by : undefined;
 }
 
 // Expects normalised recurrences (copyRecurrence)
@@ -108,6 +136,7 @@ export function sameRecurrence(a?: Recurrence, b?: Recurrence) {
       r.interval,
       r.until?.valueOf(),
       r.freq === "weekly" && [r.byDay, r.weekStart],
+      monthDay(r),
     ]);
   return key(a) === key(b);
 }
@@ -157,15 +186,39 @@ function dayPattern(period: number, offsets = [0], skip = 0): Pattern {
   };
 }
 
-// The start's day of the month, every `interval` months. Always worked out from the start, so
-// a short month doesn't change the ones after it.
-function monthPattern(start: Date, interval: number): Pattern {
+// The day of a month that a rule anchored on `anchor` falls on, undefined if the month has none.
+// `month` may run past the year's end.
+function dayInMonth(anchor: Date, by: MonthDay | undefined, year: number, month: number) {
+  const length = new Date(Date.UTC(year, month + 1, 0)).getUTCDate();
+  const weekday = anchor.getDay();
+  if (by === "lastWeekday") {
+    const lastDay = new Date(Date.UTC(year, month, length)).getUTCDay();
+    return length - weekdayOffset(weekday, lastDay);
+  }
+  let day = anchor.getDate();
+  if (by === "weekday") {
+    const firstDay = new Date(Date.UTC(year, month, 1)).getUTCDay();
+    const week = Math.floor((day - 1) / 7);
+    day = 1 + weekdayOffset(firstDay, weekday) + week * 7;
+  }
+  return day <= length ? day : undefined;
+}
+
+// Whether a date is the last of its weekday in its month
+function inLastWeek(date: Date) {
+  return date.getMonth() !== addDays(date, 7).getMonth();
+}
+
+// The start's day of the month (see MonthDay), every `interval` months. Always worked out from
+// the start, so a short month doesn't change the ones after it.
+function monthPattern(start: Date, interval: number, by?: MonthDay): Pattern {
   const first = utcZeroDate(start);
   const dayAt = (index: number) => {
-    const date = new Date(first);
-    date.setUTCMonth(date.getUTCMonth() + index * interval);
-    if (date.getUTCDate() !== first.getUTCDate()) return undefined; // ran into the next month
-    return Math.round((date.valueOf() - first.valueOf()) / oneDayMs);
+    const year = first.getUTCFullYear();
+    const month = first.getUTCMonth() + index * interval;
+    const day = dayInMonth(start, by, year, month);
+    if (day === undefined) return undefined;
+    return Math.round((Date.UTC(year, month, day) - first.valueOf()) / oneDayMs);
   };
   return {
     dayAt,
@@ -191,7 +244,7 @@ function monthInterval({ freq, interval = 1 }: Recurrence) {
 function patternOf({ start, recurrence }: CalendarEvent): Pattern {
   const interval = recurrence?.interval ?? 1;
   const months = recurrence && monthInterval(recurrence);
-  if (months) return monthPattern(start, months);
+  if (months) return monthPattern(start, months, monthDay(recurrence));
   if (recurrence?.freq !== "weekly") return dayPattern(interval);
   const period = interval * 7;
   const { byDay, weekStart = "mo" } = recurrence;
@@ -290,32 +343,35 @@ function shiftRecurrence(recurrence: Recurrence, days: number): Recurrence {
   return copyRecurrence(next)!;
 }
 
-// A monthly or yearly series after one of its occurrences moved to another day. Months differ in length,
-// so it can't move by a number of days: it takes the new day of the month, and moves by as many
-// months as the occurrence did.
+// A monthly or yearly series after one of its occurrences moved to another day. Months differ in
+// length, so it can't move by a number of days: it takes the new day of the month (or weekday
+// and week, with `by`), and moves by as many months as the occurrence did.
 function moveByMonths(series: CalendarEvent, interval: number, from: Date, to: Date) {
-  const { until } = series.recurrence!;
-  const day = to.getDate();
+  const recurrence = { ...series.recurrence! };
+  // The last weekday stays the last while dropped on one, or else counts from the first
+  if (monthDay(recurrence) === "lastWeekday" && !inLastWeek(to)) {
+    (recurrence as MonthlyRecurrence | YearlyRecurrence).by = "weekday";
+  }
+  const by = monthDay(recurrence);
   const months = (to.getFullYear() - from.getFullYear()) * 12 + to.getMonth() - from.getMonth();
-  const inMonth = (date: Date, offset: number) => {
-    const moved = new Date(date);
-    moved.setFullYear(date.getFullYear(), date.getMonth() + offset, day);
-    return moved;
-  };
+  const dayIn = (date: Date, offset: number) =>
+    dayInMonth(to, by, date.getFullYear(), date.getMonth() + offset);
   // The start has to have the new day, so pass over months that don't. `to` is in one that
   // does, which ends the search.
   let offset = months;
-  let start = inMonth(series.start, offset);
-  while (start.getDate() !== day) start = inMonth(series.start, (offset += interval));
-  const recurrence = { ...series.recurrence! };
-  if (until) {
+  let day = dayIn(series.start, offset);
+  while (day === undefined) day = dayIn(series.start, (offset += interval));
+  const start = new Date(series.start);
+  start.setFullYear(start.getFullYear(), start.getMonth() + offset, day);
+  if (recurrence.until) {
     // Ends in the month the last occurrence moved to
     const pattern = patternOf(series);
     const last = addDays(series.start, pattern.dayAt(lastIndex(series, pattern))!);
     const year = last.getFullYear();
     const month = last.getMonth() + months;
-    const monthLength = new Date(year, month + 1, 0).getDate();
-    recurrence.until = new Date(year, month, Math.min(day, monthLength));
+    const lastDay = dayIn(last, months);
+    recurrence.until =
+      lastDay === undefined ? new Date(year, month + 1, 0) : new Date(year, month, lastDay);
   }
   return { start, recurrence };
 }

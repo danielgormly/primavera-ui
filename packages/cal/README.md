@@ -64,7 +64,7 @@ db.upsert({
 });
 ```
 
-The rules map directly to iCalendar's:
+Each rule has an iCalendar equivalent. Not every `RRULE` can be expressed, e.g. `COUNT` or `BYDAY=1MO,3MO`, and there is no built-in `RRULE` conversion.
 
 | Repeats | `recurrence` | `RRULE` |
 |---|---|---|
@@ -74,11 +74,16 @@ The rules map directly to iCalendar's:
 | Every other Friday | `{ freq: "weekly", interval: 2, byDay: ["fr"] }` | `FREQ=WEEKLY;INTERVAL=2;BYDAY=FR` |
 | Monthly, on the date it starts | `{ freq: "monthly" }` | `FREQ=MONTHLY` |
 | Every three months | `{ freq: "monthly", interval: 3 }` | `FREQ=MONTHLY;INTERVAL=3` |
+| Second Tuesday of the month, starting on one | `{ freq: "monthly", by: "weekday" }` | `FREQ=MONTHLY;BYDAY=2TU` |
+| Last Friday of the month, starting on one | `{ freq: "monthly", by: "lastWeekday" }` | `FREQ=MONTHLY;BYDAY=-1FR` |
 | Yearly, on the date it starts | `{ freq: "yearly" }` | `FREQ=YEARLY` |
+| Fourth Thursday of November, starting on one | `{ freq: "yearly", by: "weekday" }` | `FREQ=YEARLY;BYMONTH=11;BYDAY=4TH` |
 
 If `start` isn't on one of the `byDay` days, the first occurrence is on the next one that is. Weeks start on Monday unless you set `weekStart` (`WKST`), which only matters with an `interval` over 1.
 
 Monthly events skip months without their date: one starting on the 31st has no occurrence in April. Likewise, a yearly event on February 29 only falls on leap years.
+
+With `by`, monthly and yearly events fall on a weekday taken from `start`. `"weekday"` repeats its place in the month; one starting on a fifth Monday skips months with four. `"lastWeekday"` is always the last one, and throws if `start` isn't in the last 7 days of its month.
 
 The db stores one event, and occurrences are worked out as they come into view. Each has its own id, which can't be written to. Intents for one carry `series: { id, date }`, so apply them to the series:
 

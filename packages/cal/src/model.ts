@@ -1,4 +1,4 @@
-import { copyRecurrence, type Recurrence, type SeriesRef } from "./recurrence";
+import { checkSeriesStart, copyRecurrence, type Recurrence, type SeriesRef } from "./recurrence";
 
 export interface CalendarEventConstructorProps {
   id?: string;
@@ -44,6 +44,7 @@ export class CalendarEvent {
     this.allDay = props.allDay;
     this.done = props.done;
     this.recurrence = copyRecurrence(props.recurrence);
+    checkSeriesStart(this.recurrence, this.start);
     this.end =
       props.end ||
       new Date(new Date().setMinutes(new Date().getMinutes() + 15));

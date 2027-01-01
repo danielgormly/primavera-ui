@@ -5,7 +5,14 @@ import { describe, expect, test } from "bun:test";
 import { EventSelection } from "./events/selection";
 import type { PrimaveraCal } from "./cal";
 import type { CalendarEventConstructorProps } from "./model";
-import { type Weekday, type WeeklyRecurrence, wholeSeriesChanges } from "./recurrence";
+import {
+  type MonthDay,
+  type MonthlyRecurrence,
+  type Weekday,
+  type WeeklyRecurrence,
+  wholeSeriesChanges,
+  type YearlyRecurrence,
+} from "./recurrence";
 import { EventDB, type EventDBChange } from "./state";
 import { addDays } from "./time";
 
@@ -364,6 +371,109 @@ describe("yearly occurrences", () => {
     const db = yearly(at(12, 31), 1, new Date(2028, 11, 31));
     move(db, "s@2027-12-31", new Date(2028, 0, 1));
     expect(dates(db)).toEqual(["2028-01-01", "2029-01-01"]);
+  });
+});
+
+describe("by weekday", () => {
+  type Rule = MonthlyRecurrence | YearlyRecurrence;
+  const on = (start: Date, recurrence: Rule) =>
+    setup({ start, end: new Date(start.valueOf() + 30 * 60_000), recurrence });
+  const dates = (db: EventDB, from = at(1, 1), to = at(13, 1)) =>
+    db.getEvents(from, to).map((event) => event.series!.date);
+  const move = (db: EventDB, id: string, start: Date) => {
+    const { source, series } = db.get(id)!;
+    const patch = { start, end: new Date(start.valueOf() + 30 * 60_000) };
+    const [moved] = wholeSeriesChanges(db, [{ id, source, series, patch }]);
+    db.update(moved.id, moved.patch);
+  };
+  const monthly = (by: MonthDay, rest = {}): Rule => ({ freq: "monthly", by, ...rest });
+
+  test("nth weekday of every month, at its wall-clock time", () => {
+    const db = on(at(1, 12, 9), monthly("weekday"));
+    expect(dates(db)).toEqual([
+      "2027-01-12", "2027-02-09", "2027-03-09", "2027-04-13", "2027-05-11", "2027-06-08",
+      "2027-07-13", "2027-08-10", "2027-09-14", "2027-10-12", "2027-11-09", "2027-12-14",
+    ]);
+    expect(db.get("s@2027-07-13")?.start).toEqual(at(7, 13, 9));
+    expect(db.has("s@2027-02-12")).toBe(false);
+  });
+  test("matches a day-by-day count for every start date", () => {
+    for (let d = 1; d <= 31; d++) {
+      const start = at(1, d, 9);
+      const nth = Math.ceil(d / 7);
+      const rules: [MonthDay, (date: Date) => boolean][] = [
+        ["weekday", (date) => Math.ceil(date.getDate() / 7) === nth],
+      ];
+      if (d > 24) rules.push(["lastWeekday", (date) => addDays(date, 7).getDate() <= 7]);
+      for (const [by, matches] of rules) {
+        const expected: Date[] = [];
+        for (let date = start; date < at(37, 1); date = addDays(date, 1)) {
+          if (date.getDay() === start.getDay() && matches(date)) expected.push(date);
+        }
+        const db = on(start, monthly(by));
+        expect(db.getEvents(at(1, 1), at(37, 1)).map((event) => event.start)).toEqual(expected);
+      }
+    }
+  });
+  test("a fifth weekday skips months with four, which count towards the interval", () => {
+    expect(dates(on(at(1, 29, 9), monthly("weekday")))).toEqual([
+      "2027-01-29", "2027-04-30", "2027-07-30", "2027-10-29", "2027-12-31",
+    ]);
+    expect(dates(on(at(1, 29, 9), monthly("weekday", { interval: 3 })))).toEqual([
+      "2027-01-29", "2027-04-30", "2027-07-30", "2027-10-29",
+    ]);
+  });
+  test("yearly, in the start's month", () => {
+    const range = [at(1, 1), new Date(2031, 0, 1)] as const;
+    expect(dates(on(at(11, 25, 9), { freq: "yearly", by: "weekday" }), ...range)).toEqual([
+      "2027-11-25", "2028-11-23", "2029-11-22", "2030-11-28",
+    ]);
+    expect(dates(on(at(5, 31, 9), { freq: "yearly", by: "lastWeekday" }), ...range)).toEqual([
+      "2027-05-31", "2028-05-29", "2029-05-28", "2030-05-27",
+    ]);
+  });
+  test("until is inclusive", () => {
+    const count = (until: Date) => dates(on(at(1, 12, 9), monthly("weekday", { until }))).length;
+    expect(count(at(3, 9))).toBe(3);
+    expect(count(at(3, 8))).toBe(2);
+  });
+  test("moving takes the new weekday and week, keeping every occurrence", () => {
+    const db = on(at(1, 12, 9), monthly("weekday", { until: at(4, 13) }));
+    move(db, "s@2027-02-09", at(2, 18, 10));
+    expect(dates(db)).toEqual(["2027-01-21", "2027-02-18", "2027-03-18", "2027-04-15"]);
+    expect(db.get("s")?.start).toEqual(at(1, 21, 10));
+    move(db, "s@2027-02-18", at(3, 1, 10));
+    expect(dates(db)).toEqual(["2027-02-01", "2027-03-01", "2027-04-05", "2027-05-03"]);
+  });
+  test("moving to a fifth weekday starts at the next month that has one", () => {
+    const db = on(at(2, 9, 9), monthly("weekday", { until: at(5, 11) }));
+    move(db, "s@2027-04-13", at(4, 30, 9));
+    expect(dates(db)).toEqual(["2027-04-30"]);
+  });
+  test("the last weekday stays last only if moved to one", () => {
+    const db = on(at(1, 29, 9), monthly("lastWeekday", { until: at(4, 30) }));
+    move(db, "s@2027-02-26", at(2, 22, 9));
+    expect(db.get("s")?.recurrence).toMatchObject({ by: "lastWeekday" });
+    expect(dates(db)).toEqual(["2027-01-25", "2027-02-22", "2027-03-29", "2027-04-26"]);
+    move(db, "s@2027-03-29", at(3, 15, 9));
+    expect(db.get("s")?.recurrence).toMatchObject({ by: "weekday" });
+    expect(dates(db)).toEqual(["2027-01-18", "2027-02-15", "2027-03-15", "2027-04-19"]);
+  });
+  test("rejects what it can't repeat, without changing the event", () => {
+    expect(() => on(at(1, 24, 9), monthly("lastWeekday"))).toThrow(RangeError);
+    const db = on(at(1, 25, 9), monthly("lastWeekday"));
+    expect(() => db.update("s", { title: "x", start: at(1, 24, 9) })).toThrow(RangeError);
+    for (const recurrence of [{ freq: "weekly", by: "weekday" }, { freq: "monthly", by: "x" }]) {
+      expect(() => db.update("s", { title: "x", recurrence } as never)).toThrow(RangeError);
+    }
+    expect(db.get("s")?.title).toBe("Standup");
+    expect(db.get("s")?.start).toEqual(at(1, 25, 9));
+  });
+  test("changing only `by` is a change", () => {
+    const db = on(at(1, 26, 9), monthly("weekday"));
+    expect(db.update("s", { recurrence: monthly("weekday") })).toBe(false);
+    expect(db.update("s", { recurrence: monthly("lastWeekday") })).toBe(true);
+    expect(db.has("s@2027-03-30")).toBe(true);
   });
 });
 
