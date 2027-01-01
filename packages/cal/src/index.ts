@@ -45,5 +45,10 @@ export {
   type ContextMenuDetail,
 } from "./events/context-menu";
 export { EventClipboard, type CopiedEvent } from "./events/clipboard";
+export {
+  TimeFocus,
+  TIME_FOCUS_CHANGE_EVENT,
+  type TimeFocusChangeDetail,
+} from "./events/time-focus";
 export { type PastePoint } from "./time";
 export { type CalLabels } from "./locale";

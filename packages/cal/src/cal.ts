@@ -32,6 +32,7 @@ import { EventDrag } from "./events/drag";
 import { EventResize } from "./events/resize";
 import { EventCreate } from "./events/create";
 import { EventClipboard, pastePointAt } from "./events/clipboard";
+import { TimeFocus } from "./events/time-focus";
 import { TASK_CHECK_SELECTOR, taskCheckClick } from "./events/task";
 import {
   dispatchIntent,
@@ -98,6 +99,7 @@ export class PrimaveraCal {
   resize = new EventResize(this);
   create = new EventCreate(this);
   clipboard = new EventClipboard(this);
+  timeFocus = new TimeFocus(this);
   stats?: { begin: () => void; end: () => void };
   // Interactions
   dragSelect = false;
@@ -328,6 +330,10 @@ export class PrimaveraCal {
       this.selection.clear();
       return;
     }
+    if (event.key === "Escape" && this.timeFocus.point) {
+      this.timeFocus.clear();
+      return;
+    }
     if (
       (event.key === "Delete" || event.key === "Backspace") &&
       this.selection.ids.size
@@ -367,7 +373,8 @@ export class PrimaveraCal {
   mouseMove(_: MouseEvent) {
     this.act();
   }
-  // Click selects an event; shift/cmd/ctrl-click adds or removes it. Clicking empty grid clears.
+  // Click selects an event; shift/cmd/ctrl-click adds or removes it. Clicking empty
+  // space clears the selection and focuses the time there.
   click(event: MouseEvent) {
     if (this.suppressClick) {
       this.suppressClick = false;
@@ -392,6 +399,9 @@ export class PrimaveraCal {
     if (target.closest(".day-events, .all-day, .all-day-events")) {
       if (target.closest(".all-day-event-count")) return; // expands instead
       this.selection.clear();
+      if (this.create.draft) return; // a double-click: the draft takes the time's place
+      const point = pastePointAt(this, target, event.clientX, event.clientY);
+      if (point) this.timeFocus.set(point);
     }
   }
   // A context menu press isn't a click or the start of a drag. On macOS ctrl+click is a primary
@@ -440,6 +450,7 @@ export class PrimaveraCal {
     );
     if (shown !== false) return; // native menu: no telling when it closes, so nothing is marked
     event.preventDefault();
+    this.timeFocus.clear(); // one marked point at a time
     this.clipboard.mark(point);
   }
   mouseDown(event: MouseEvent) {
@@ -595,6 +606,7 @@ export class PrimaveraCal {
       this.coordinator.resize();
       this.create.render(); // dayPx changed
       this.clipboard.render();
+      this.timeFocus.render();
     }
     this.transform.updateClipspace();
     this.coordinator.tick();
@@ -627,6 +639,7 @@ export class PrimaveraCal {
     this.drag.end();
     this.resize.end();
     this.clipboard.dismiss();
+    this.timeFocus.clear();
     this.create.end(); // emits a null draft if one was open, so the consumer can close its editor
     this.unsubscribeDB();
     this.coordinator.destroy();

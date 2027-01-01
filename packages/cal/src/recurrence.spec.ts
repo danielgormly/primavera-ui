@@ -470,7 +470,8 @@ describe("wholeSeriesChanges", () => {
 
 describe("selection", () => {
   const select = (db: EventDB, selected: string[]) => {
-    const selection = new EventSelection({ db } as PrimaveraCal);
+    const cal = { db, timeFocus: { clear() {} } } as unknown as PrimaveraCal;
+    const selection = new EventSelection(cal);
     selection.set(selected);
     db.subscribe((change) => selection.reconcile(change));
     return selection;

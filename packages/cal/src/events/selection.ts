@@ -72,6 +72,7 @@ export class EventSelection {
       .forEach((el) => el.classList.toggle("selected", selected));
   }
   emit() {
+    if (this.ids.size) this.cal.timeFocus.clear(); // see time-focus.ts
     this.cal.container?.dispatchEvent(
       new CustomEvent<SelectionChangeDetail>(SELECTION_CHANGE_EVENT, {
         detail: { ids: [...this.ids] },

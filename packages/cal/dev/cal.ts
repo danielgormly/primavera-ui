@@ -246,6 +246,13 @@ cal.container!.addEventListener(EVENT_PASTE_INTENT, (e) => {
   db.upsert(created);
   cal.selection.set(created.map((event) => event.id));
 });
+// Copy and cut the selection, paste at the focused time (click empty space)
+cal.container!.addEventListener("keydown", (e) => {
+  if (!(e.metaKey || e.ctrlKey) || e.shiftKey || e.altKey) return;
+  if (e.key === "c") cal.clipboard.copy();
+  else if (e.key === "x" && cal.clipboard.copy()) deleteSelected();
+  else if (e.key === "v") cal.clipboard.paste();
+});
 // Stand-in menus: copy (or cut) from an event, paste from empty space
 cal.container!.addEventListener(EVENT_CONTEXT_MENU_EVENT, (e) => {
   const { id, series, clientX, clientY } = (e as CustomEvent<EventContextMenuDetail>).detail;

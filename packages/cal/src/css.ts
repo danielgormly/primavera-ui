@@ -679,6 +679,10 @@ export function createCalStyleTag(instanceId: string) {
       border-radius: 1px;
       background: #3b82f6;
     }
+    /* Focused time (see events/time-focus.ts) */
+    #${instanceId} .time-focus {
+      opacity: 0.5;
+    }
     #${instanceId} .paste-target {
       border-style: dashed;
     }

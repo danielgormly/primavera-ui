@@ -1,14 +1,13 @@
 import { PrimaveraCal } from "../cal";
 import {
   atLocalMinutes,
-  oneDayMs,
   pasteDelta,
   shiftSpan,
-  utcZeroDate,
   type PastePoint,
 } from "../time";
 import { dayAt } from "./create";
 import { gridPoint, isAllDayRow, SNAP_MIN, timedTargets } from "./drag";
+import { dayBox, timeLine } from "./time-focus";
 import { dispatchIntent, EVENT_PASTE_INTENT, eventRef, type EventRef } from "./intents";
 
 // An event as it was when copied: pasting still works after the original changes or is deleted
@@ -21,8 +20,8 @@ export interface CopiedEvent extends EventRef {
   done?: boolean;
 }
 
-// The point under a context menu press on empty space: the start of the 15-minute slot under
-// the pointer on the time grid, or the day in the all-day row. Null anywhere else.
+// The point under a click or context menu press on empty space: the start of the 15-minute
+// slot under the pointer on the time grid, or the day in the all-day row. Null anywhere else.
 export function pastePointAt(
   cal: PrimaveraCal,
   target: Element | null,
@@ -42,11 +41,12 @@ export function pastePointAt(
 }
 
 // Copy and paste. The calendar draws no menu and binds no keys: the consumer calls `copy()`
-// (from its event menu, say) and later `paste()`, usually from its menu for a context menu
-// press on empty space. That press marks its point: a line at the time (or the day, in the
-// all-day row) plus dashed outlines of where the copied events would land. `paste()` shifts
-// the copies so the earliest starts at the point, the rest keeping their offsets from it,
-// and dispatches a paste intent. Like every intent, the consumer creates the events.
+// (from its event menu, say) and later `paste()`, from a key (landing at the focused time,
+// see time-focus.ts) or from its menu for a context menu press on empty space. That press
+// marks its point: a line at the time (or the day, in the all-day row) plus dashed outlines of
+// where the copied events would land. `paste()` shifts the copies so the earliest starts at
+// the point, the rest keeping their offsets from it, and dispatches a paste intent. Like every
+// intent, the consumer creates the events.
 //
 // The mark stays until `paste()`, `dismiss()`, Escape or the next press on the calendar, so
 // a consumer whose menu closes without pasting calls `dismiss()`.
@@ -97,10 +97,10 @@ export class EventClipboard {
       return { ...fields, ...shiftSpan(event, delta), from };
     });
   }
-  // Dispatches a paste intent for the copied events at a point (the marked one by default)
-  // and clears the mark. The copies are kept, to paste again. Returns whether anything was
-  // pasted.
-  paste(at: PastePoint | null = this.point) {
+  // Dispatches a paste intent for the copied events at a point (by default the marked one, or
+  // else the focused time, see time-focus.ts) and clears the mark. The copies are kept, to
+  // paste again. Returns whether anything was pasted.
+  paste(at: PastePoint | null = this.point ?? this.cal.timeFocus.point) {
     if (!at || !this.events.length) {
       this.dismiss();
       return false;
@@ -128,35 +128,15 @@ export class EventClipboard {
       this.gridLayer = this.allDayLayer = undefined;
       return;
     }
-    const { dayPx } = cal.transform;
     const grid: HTMLDivElement[] = [];
     const allDay: HTMLDivElement[] = [];
-    const dayBox = (start: Date, end: Date) => {
-      const startDay = utcZeroDate(start).valueOf();
-      const lastDay = utcZeroDate(
-        new Date(Math.max(start.valueOf(), end.valueOf() - 1)),
-      ).valueOf();
-      const div = document.createElement("div");
-      div.className = "drag-target all-day-drag-target";
-      div.style.transform = `translate(${cal.transform.dateToX(startDay)}px)`;
-      div.style.width = `${dayPx * (Math.round((lastDay - startDay) / oneDayMs) + 1) - 3}px`;
-      return div;
-    };
     // The point itself
-    if (point.allDay) {
-      allDay.push(dayBox(point.date, point.date));
-    } else {
-      const line = document.createElement("div");
-      line.className = "paste-line";
-      const x = cal.transform.dateToX(utcZeroDate(point.date).valueOf());
-      line.style.transform = `translate(${x}px, ${cal.transform.timeToY(point.date)}px)`;
-      line.style.width = `calc(${dayPx}px - var(--day-gap-right))`;
-      grid.push(line);
-    }
+    if (point.allDay) allDay.push(dayBox(cal, point.date, point.date));
+    else grid.push(timeLine(cal, point.date));
     // Where the copies would land
     for (const event of this.pasted(point)) {
       const targets = isAllDayRow(event)
-        ? [dayBox(event.start, event.end)]
+        ? [dayBox(cal, event.start, event.end)]
         : timedTargets(cal, event.start, event.end);
       for (const target of targets) target.classList.add("paste-target");
       (isAllDayRow(event) ? allDay : grid).push(...targets);

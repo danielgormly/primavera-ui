@@ -48,8 +48,8 @@ export function dayAt(cal: PrimaveraCal, x: number) {
 // can open an editor beside it (see `rect()`). The consumer then calls `commit()`, which
 // dispatches a create intent, or `discard()`. Escape and clicks elsewhere discard it too.
 //
-// A single click never drafts: it only dismisses an open draft (and, in cal.click, the
-// selection).
+// A single click never drafts: it only dismisses an open draft (and, in cal.click, clears
+// the selection and focuses the time).
 export class EventCreate {
   cal: PrimaveraCal;
   draft: Draft | null = null; // shown, awaiting commit/discard
@@ -151,6 +151,7 @@ export class EventCreate {
     this.client = { x: pending.x, y: pending.y };
     this.anchor = this.slotAt(pending.x, pending.y);
     this.cal.selection.clear();
+    this.cal.timeFocus.clear();
     this.discard(); // replaced; the release emits the new one
     this.cal.container?.classList.add("creating-events");
     window.addEventListener("keydown", this.onKeyDown, true);
@@ -195,6 +196,7 @@ export class EventCreate {
   }
   private show(start: Date, end: Date) {
     this.draft = { start, end, allDay: this.area === "all-day" };
+    this.cal.timeFocus.clear();
     this.render();
     this.emit();
   }

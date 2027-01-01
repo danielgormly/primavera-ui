@@ -130,7 +130,8 @@ Events are drafted from empty space, then committed or discarded by the consumer
 - **Drag** stretches the draft from the pressed slot to the slot under the pointer, either
   direction, across days if needed. Timed drafts are capped just under 24 hours (like resize).
   All-day drafts span whole days. A drag starts after 4px of travel and clears the selection.
-- A **single click** never drafts. It only clears the selection and dismisses an open draft.
+- A **single click** never drafts. It clears the selection, dismisses an open draft and focuses
+  the time clicked (see "Focused time").
 - Modifier presses (shift, cmd, ctrl, alt) are left for selection.
 - On release the draft stays highlighted and `cal-draft-change` fires with
   `{ draft: { start, end, allDay } }`. `cal.create.rect()` gives the highlight's client rect
@@ -140,6 +141,23 @@ Events are drafted from empty space, then committed or discarded by the consumer
   fires `cal-draft-change` with `{ draft: null }`.
 - Escape mid-drag cancels. Escape with a draft open (focus on the calendar) discards it.
   Pressing an event (select, drag, resize) discards it.
+
+## Focused time
+
+Clicking empty space focuses the time there: where a paste lands by default.
+
+- `cal.timeFocus.point` is `{ date, allDay }`, or `null`. On the time grid `date` is the start
+  of the 15-minute slot under the pointer (wall clock). In the all-day row `allDay` is true and
+  `date` is local midnight of the day.
+- It is marked with a muted blue line across the day at that time, or a muted outline of the
+  day's cell in the all-day row.
+- Either a time is focused or events are selected, never both: focusing a time clears the
+  selection, and selecting an event clears the focus.
+- It also clears on Escape (focus on the calendar), when a draft is started, and when a context
+  menu press marks its own point. It stays after a paste, unless the consumer selects the
+  pasted events.
+- `cal.timeFocus.set({ date, allDay })` and `cal.timeFocus.clear()` change it from code.
+- `cal-time-focus-change` fires on the container (bubbling) with `{ point }` whenever it changes.
 
 ## Context menu
 
@@ -164,8 +182,8 @@ empty space, so the consumer can show one.
 ## Copy and paste
 
 The calendar keeps its own clipboard (`cal.clipboard`), separate from the system's. It binds
-no keys and draws no menu: the consumer calls `copy()` and `paste()`, usually from its
-context menus.
+no keys and draws no menu: the consumer calls `copy()` and `paste()`, from its own
+key bindings or context menus.
 
 - `cal.clipboard.copy(ids?)` copies events, the selection by default, replacing what was
   copied before. It returns how many were copied; copying nothing keeps the last copy.
@@ -175,7 +193,8 @@ context menus.
   (`cal.clipboard.point`): a line across the day at that time, or the day's cell in the
   all-day row, plus a dashed outline wherever each copied event would land. With the native
   menu left to open, nothing is marked.
-- `cal.clipboard.paste(at?)` pastes at `{ date, allDay }`, the marked point by default. It
+- `cal.clipboard.paste(at?)` pastes at `{ date, allDay }`, by default the marked point, or
+  else the focused time. It
   dispatches `cal-event-paste` with `{ events }`: each has the copy's `title`, `color`,
   `allDay` and `done`, its new `start` and `end`, and `from: { id, source? }` naming the
   event it was copied from. The consumer creates them (and may select them). It returns

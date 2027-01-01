@@ -121,4 +121,16 @@ cal.container.addEventListener(EVENT_PASTE_INTENT, (e) => {
 });
 ```
 
+Clicking empty space focuses that time and marks it with a muted line. `paste()` lands there when no context menu point is marked, so you can bind it to a key:
+
+```js
+cal.container.addEventListener("keydown", (e) => {
+  if (!(e.metaKey || e.ctrlKey)) return;
+  if (e.key === "c") cal.clipboard.copy();
+  if (e.key === "v") cal.clipboard.paste();
+});
+```
+
+To create something of your own there (from the system clipboard, say), read `cal.timeFocus.point`: `{ date, allDay }`, or `null`. `cal-time-focus-change` fires when it changes.
+
 MIT © Daniel Gormly
